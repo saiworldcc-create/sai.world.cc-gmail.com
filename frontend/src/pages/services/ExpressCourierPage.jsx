@@ -1,34 +1,24 @@
-import { Link } from 'react-router-dom';
+import ServiceDetail from './ServiceDetail';
 
 export default function ExpressCourierPage() {
   return (
-    <main style={{ paddingTop: '80px', minHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
-      <section className="page-hero-banner">
-        <div className="container">
-          <div className="breadcrumb-trail">
-            <Link to="/">Home</Link>
-            <span className="separator"><i className="fa-solid fa-chevron-right"></i></span>
-            <Link to="/services">Services</Link>
-            <span className="separator"><i className="fa-solid fa-chevron-right"></i></span>
-            <span className="current">Express Courier</span>
-          </div>
-          <div className="eyebrow-pill teal">Global Logistics</div>
-          <h1 className="page-hero-title">Express Courier</h1>
-          <p className="page-hero-desc">
-            Premium, end-to-end express courier solutions tailored for your business and personal needs.
-          </p>
-        </div>
-      </section>
-      
-      <section className="section section-white" style={{ flexGrow: 1 }}>
-        <div className="container center">
-          <h2 style={{ fontSize: '2rem', marginBottom: '1rem', color: 'var(--text-slate-dark)' }}>Comprehensive Express Courier</h2>
-          <p style={{ fontSize: '1.1rem', color: 'var(--text-slate-muted)', maxWidth: '700px', margin: '0 auto 2rem' }}>
-            We provide reliable, cost-effective, and highly secure express courier across our global network covering 195+ countries.
-          </p>
-          <Link to="/contact" className="btn btn-coral">Get a Custom Quote</Link>
-        </div>
-      </section>
-    </main>
+    <ServiceDetail
+      pageKey="express-courier"
+      crumb="Express courier"
+      eyebrow="Door to door"
+      title="Express courier abroad"
+      lead="Parcels and documents from your door in Andhra Pradesh to the receiver's door abroad, with live tracking and one price that includes GST."
+      sections={[
+        { icon: 'fa-plane-departure', title: 'Services', points: ['Sai Express: our fastest service, about 4–5 working days to major countries', 'Sai Priority: dependable service at a lower price, about 5–7 working days', 'Within India: Sai Domestic Express and Standard'] },
+        { icon: 'fa-box', title: 'What you can send', points: ['Documents and gifts', 'Clothes and personal items', 'Homemade food and pickles, packed for travel', 'Medicines with a doctor\'s prescription and the bill (rules differ by country: ask us first)'] },
+        { icon: 'fa-indian-rupee-sign', title: 'Price', points: ['Check the price online before you book', 'Final price is set when we weigh the parcel at pickup', 'Pay the pickup executive by UPI or cash and get a receipt'] },
+      ]}
+      steps={[
+        'Check the price and book a free doorstep pickup online, or call us.',
+        'Our pickup executive weighs and packs your parcel at your door and gives you the AWB number.',
+        'Track the parcel any time with the AWB number, including the live map when it is out for delivery.',
+      ]}
+      cta={[{ to: '/calculator', label: 'Check price', primary: true }, { to: '/book-pickup', label: 'Book pickup' }]}
+    />
   );
 }

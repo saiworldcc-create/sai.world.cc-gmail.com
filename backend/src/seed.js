@@ -417,8 +417,17 @@ const DEFAULT_PAGE_CONTENT = [
 // ─── Seed Function ─────────────────────────────────────────────────────────
 async function seed() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('✅ Connected to MongoDB Atlas');
+    // Safety: this script DELETES all shipments and overwrites website content.
+    // Never run it against the live database unless you really mean it.
+    const uri = process.env.MONGODB_URI || '';
+    const looksLive = process.env.NODE_ENV === 'production' || /mongodb\+srv:|mongodb\.net/i.test(uri);
+    if (looksLive && process.env.SEED_I_UNDERSTAND_THIS_DELETES_DATA !== 'yes') {
+      console.error('❌ Refusing to seed: this looks like the LIVE database. It would delete all shipments and reset website content.');
+      console.error('   Use a local database, or set SEED_I_UNDERSTAND_THIS_DELETES_DATA=yes if you are completely sure.');
+      process.exit(1);
+    }
+    await mongoose.connect(uri);
+    console.log('✅ Connected to MongoDB');
 
     // Seed Shipments
     await Shipment.deleteMany({});
@@ -427,11 +436,13 @@ async function seed() {
 
     // Seed Admin
     const existingAdmin = await Admin.findOne({ email: process.env.ADMIN_EMAIL || 'admin@sai-couriers.com' });
-    if (!existingAdmin) {
+    if (!existingAdmin && !process.env.ADMIN_PASSWORD) {
+      console.log('ℹ️  No ADMIN_PASSWORD set — skipped creating the admin login.');
+    } else if (!existingAdmin) {
       await Admin.create({
         name: 'Sai Admin',
         email: process.env.ADMIN_EMAIL || 'admin@sai-couriers.com',
-        password: process.env.ADMIN_PASSWORD || 'SaiAdmin@2026',
+        password: process.env.ADMIN_PASSWORD,
         role: 'super-admin',
       });
       console.log(`✅ Admin created: ${process.env.ADMIN_EMAIL || 'admin@sai-couriers.com'}`);
@@ -441,21 +452,21 @@ async function seed() {
 
     // Seed Driver / Delivery Partner User
     const User = require('./models/User');
-    let driverUser = await User.findOne({ email: 'driver@sai.com' });
-    if (!driverUser) {
+    const driverPassword = process.env.DRIVER_PASSWORD;
+    const driverUser = await User.findOne({ email: 'driver@sai.com' });
+    if (!driverUser && driverPassword) {
       await User.create({
         name: 'Test Delivery Driver',
         email: 'driver@sai.com',
-        password: 'Driver@2026',
+        password: driverPassword,
         phone: '+91 90599 49365',
         role: 'delivery_partner',
       });
       console.log('✅ Driver account created: driver@sai.com');
+    } else if (!driverUser) {
+      console.log('ℹ️  No DRIVER_PASSWORD set — skipped creating the test driver login.');
     } else {
-      driverUser.password = 'Driver@2026';
-      driverUser.role = 'delivery_partner';
-      await driverUser.save();
-      console.log('ℹ️ Driver account updated: driver@sai.com');
+      console.log('ℹ️  Driver account already exists (password left unchanged): driver@sai.com');
     }
 
     // Seed Page Content
@@ -479,7 +490,7 @@ async function seed() {
 
     await mongoose.disconnect();
     console.log('\n✅ Full seed complete!');
-    console.log(`\n🔐 Admin Login:\n   Email: ${process.env.ADMIN_EMAIL || 'admin@sai-couriers.com'}\n   Password: ${process.env.ADMIN_PASSWORD || 'SaiAdmin@2026'}`);
+    console.log(`\n🔐 Admin login email: ${process.env.ADMIN_EMAIL || 'admin@sai-couriers.com'} (password not printed)`);
     process.exit(0);
   } catch (err) {
     console.error('❌ Seed failed:', err.message);

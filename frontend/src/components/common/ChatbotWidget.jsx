@@ -1,3 +1,4 @@
+import api from '../../services/api';
 import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -25,12 +26,8 @@ export default function ChatbotWidget() {
     setInputValue('');
     
     try {
-      const response = await fetch('/api/v1/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, history: messages })
-      });
-      const data = await response.json();
+      // Same server as the rest of the site (works when the website and server are on different addresses)
+      const data = await api.post('/ai/chat', { message: text, history: messages.slice(-10) }, { timeout: 30000 });
       
       if (data.success) {
         setMessages(prev => [...prev, { type: 'bot', text: data.reply }]);

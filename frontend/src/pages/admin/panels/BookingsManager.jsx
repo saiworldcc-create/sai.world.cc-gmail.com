@@ -29,13 +29,17 @@ export default function BookingsManager() {
   }, []);
 
   const handleStatusChange = async (id, newStatus) => {
+    if (['Cancelled', 'Delivered'].includes(newStatus) && !window.confirm(`Mark this booking as ${newStatus}? The customer will see this.`)) {
+      fetchBookings(); // put the dropdown back
+      return;
+    }
     try {
       const res = await updateAdminBooking(id, { status: newStatus, updatedBy: admin.name });
       if (res.success) {
         fetchBookings(); // Refresh list
       }
     } catch (err) {
-      alert(err.message || 'Failed to update status');
+      window.alert(err.message || 'Failed to update status');
     }
   };
 
@@ -43,6 +47,7 @@ export default function BookingsManager() {
     switch (status) {
       case 'Pending': return { bg: '#FEF3C7', color: '#92400E' }; // Yellow
       case 'Confirmed': return { bg: '#DBEAFE', color: '#1E40AF' }; // Blue
+      case 'Out for Delivery': return { bg: '#FFEDD5', color: '#9A3412' };
       case 'Picked Up': return { bg: '#E0E7FF', color: '#4338CA' }; // Indigo
       case 'In Transit': return { bg: '#F3E8FF', color: '#7E22CE' }; // Purple
       case 'Delivered': return { bg: '#DCFCE7', color: '#166534' }; // Green
@@ -54,7 +59,7 @@ export default function BookingsManager() {
   return (
     <div className="admin-panel-content">
       <div className="admin-editor-header">
-        <h2 className="admin-editor-title"><i className="fa-solid fa-calendar-check"></i> Pickup Booking Requests</h2>
+        <h2 className="admin-editor-title"><i className="fa-solid fa-calendar-check"></i> Pickup bookings</h2>
         <button onClick={fetchBookings} className="admin-btn admin-btn-outline admin-btn-sm">
           <i className="fa-solid fa-rotate-right"></i> Refresh
         </button>
@@ -83,11 +88,11 @@ export default function BookingsManager() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
             <thead>
               <tr style={{ borderBottom: '2px solid var(--border-light)', textAlign: 'left', background: 'rgba(0,0,0,0.02)' }}>
-                <th style={{ padding: '1rem', color: '#7091A8' }}>AWB / Date</th>
-                <th style={{ padding: '1rem', color: '#7091A8' }}>Sender Details</th>
-                <th style={{ padding: '1rem', color: '#7091A8' }}>Destination</th>
-                <th style={{ padding: '1rem', color: '#7091A8' }}>Category / Weight</th>
-                <th style={{ padding: '1rem', color: '#7091A8' }}>Status Update</th>
+                <th style={{ padding: '1rem', color: '#64748B' }}>AWB / Date</th>
+                <th style={{ padding: '1rem', color: '#64748B' }}>Sender Details</th>
+                <th style={{ padding: '1rem', color: '#64748B' }}>Destination</th>
+                <th style={{ padding: '1rem', color: '#64748B' }}>Category / Weight</th>
+                <th style={{ padding: '1rem', color: '#64748B' }}>Status Update</th>
               </tr>
             </thead>
             <tbody>
@@ -97,22 +102,23 @@ export default function BookingsManager() {
                   <tr key={booking._id} style={{ borderBottom: '1px solid var(--border-light)' }}>
                     <td style={{ padding: '1rem' }}>
                       <strong style={{ color: 'var(--accent-teal)', fontSize: '1.05rem', display: 'block', marginBottom: '0.25rem' }}>{booking.awb}</strong>
-                      <span style={{ color: '#7091A8', fontSize: '0.8rem' }}>
+                      <span style={{ color: '#64748B', fontSize: '0.8rem' }}>
                         {new Date(booking.createdAt).toLocaleString()}
                       </span>
                     </td>
                     <td style={{ padding: '1rem' }}>
-                      <strong style={{ color: '#1E3446' }}>{booking.senderName}</strong><br />
+                      <strong style={{ color: '#0F172A' }}>{booking.senderName}</strong><br />
                       <a href={`tel:${booking.senderPhone}`} style={{ color: '#0056B3', textDecoration: 'none' }}>{booking.senderPhone}</a><br />
-                      <span style={{ color: '#7091A8', fontSize: '0.8rem' }}>{booking.branchZone}</span>
+                      <span style={{ color: '#64748B', fontSize: '0.8rem' }}>{booking.branchZone}</span>
                     </td>
                     <td style={{ padding: '1rem' }}>
-                      <strong style={{ color: '#1E3446', fontSize: '1rem' }}>{booking.destCountry}</strong><br />
-                      <span style={{ color: '#7091A8' }}>To: {booking.receiverName}</span>
+                      <strong style={{ color: '#0F172A', fontSize: '1rem' }}>{booking.destCountry}</strong><br />
+                      <span style={{ color: '#64748B' }}>To: {booking.receiverName}</span>
+                      {booking.receiverAddress && <><br /><span style={{ color: '#64748B', fontSize: '0.8rem' }}>{booking.receiverAddress}</span></>}
                     </td>
                     <td style={{ padding: '1rem' }}>
-                      <strong style={{ color: '#1E3446' }}>{booking.itemCategory}</strong><br />
-                      <span style={{ color: '#7091A8' }}>{booking.estimatedWeight}</span>
+                      <strong style={{ color: '#0F172A' }}>{booking.itemCategory}</strong><br />
+                      <span style={{ color: '#64748B' }}>{booking.estimatedWeight}</span>
                     </td>
                     <td style={{ padding: '1rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -126,6 +132,7 @@ export default function BookingsManager() {
                           <option value="Confirmed">Confirmed</option>
                           <option value="Picked Up">Picked Up</option>
                           <option value="In Transit">In Transit</option>
+                          <option value="Out for Delivery">Out for Delivery</option>
                           <option value="Delivered">Delivered</option>
                           <option value="Cancelled">Cancelled</option>
                         </select>

@@ -112,7 +112,7 @@ function ImageField({ label, value, onChange, folder }) {
       {value && (
         <div className="admin-current-image" style={{ alignItems: 'flex-start' }}>
           {isVideo ? (
-            <video key={`preview-vid-${value}`} controls src={value} style={{ width: '140px', height: '90px', borderRadius: '8px', objectFit: 'cover', background: '#0F1F2C' }} />
+            <video key={`preview-vid-${value}`} controls src={value} style={{ width: '140px', height: '90px', borderRadius: '8px', objectFit: 'cover', background: '#0B1220' }} />
           ) : (
             <img key={`preview-img-${value}`} src={value} alt="Current" style={{ width: '100px', height: '70px', borderRadius: '8px', objectFit: 'cover' }} />
           )}
@@ -161,8 +161,8 @@ function VideoField({ label, value, onChange }) {
       ) : (
         <div className="admin-video-placeholder">
           <i className="fa-solid fa-circle-play"></i>
-          <div><strong style={{ color: '#1E3446' }}>No Video Configured</strong></div>
-          <div style={{ fontSize: '0.8rem', color: '#7091A8', maxWidth: '380px' }}>
+          <div><strong style={{ color: '#0F172A' }}>No Video Configured</strong></div>
+          <div style={{ fontSize: '0.8rem', color: '#64748B', maxWidth: '380px' }}>
             Upload a video file from your computer below, or paste any YouTube/Vimeo/MP4 link.
           </div>
         </div>
@@ -285,7 +285,7 @@ function StructuredArrayEditor({ label, value = [], onChange }) {
 
   return (
     <div className="admin-field">
-      <label className="admin-field-label" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1E3446' }}>
+      <label className="admin-field-label" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0F172A' }}>
         {formatLabel(label)} ({items.length} items)
       </label>
 
@@ -350,7 +350,7 @@ function StructuredArrayEditor({ label, value = [], onChange }) {
                           onChange={(e) => updateItemProp(i, propKey, e.target.checked)}
                           style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                         />
-                        <label htmlFor={`chk-${i}-${propKey}`} style={{ fontSize: '0.88rem', fontWeight: 600, color: '#29465D', cursor: 'pointer' }}>
+                        <label htmlFor={`chk-${i}-${propKey}`} style={{ fontSize: '0.88rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
                           {formatLabel(propKey)}
                         </label>
                       </div>
@@ -465,7 +465,7 @@ function SectionEditor({ sectionKey, sectionData, onChange, page }) {
           if (typeof val === 'object' && val !== null) {
             return (
               <div key={field} className="admin-nested-object">
-                <label className="admin-field-label" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1E3446', marginBottom: '0.5rem' }}>
+                <label className="admin-field-label" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.5rem' }}>
                   {formatLabel(field)}
                 </label>
                 <div className="admin-nested-fields">
@@ -547,7 +547,7 @@ function SectionEditor({ sectionKey, sectionData, onChange, page }) {
                   onChange={(e) => update(field, e.target.checked)}
                   style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                 />
-                <label htmlFor={`field-${field}`} style={{ fontSize: '0.88rem', fontWeight: 600, color: '#29465D', cursor: 'pointer' }}>
+                <label htmlFor={`field-${field}`} style={{ fontSize: '0.88rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
                   {formatLabel(field)}
                 </label>
               </div>
@@ -559,11 +559,11 @@ function SectionEditor({ sectionKey, sectionData, onChange, page }) {
 
         {/* Optional Add Hero Background (Photo or Video) for Hero section */}
         {sectionKey === 'hero' && !('heroBgImage' in (sectionData || {})) && (
-          <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #DDEFF7' }}>
+          <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #E2E8F0' }}>
             <button
               type="button"
               className="admin-array-add"
-              style={{ background: '#F4FBFB', borderColor: 'var(--accent-teal)', color: 'var(--accent-teal)' }}
+              style={{ background: '#EFF6FF', borderColor: 'var(--accent-teal)', color: 'var(--accent-teal)' }}
               onClick={() => update('heroBgImage', '')}
             >
               <i className="fa-solid fa-photo-film"></i> Add Hero Background (Photo or Video)
@@ -573,11 +573,11 @@ function SectionEditor({ sectionKey, sectionData, onChange, page }) {
 
         {/* Optional Add Video button for any section that doesn't have a video yet */}
         {!hasVideoField && (
-          <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #DDEFF7' }}>
+          <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #E2E8F0' }}>
             <button
               type="button"
               className="admin-array-add"
-              style={{ background: '#F4FBFB', borderColor: 'var(--accent-teal)', color: 'var(--accent-teal)' }}
+              style={{ background: '#EFF6FF', borderColor: 'var(--accent-teal)', color: 'var(--accent-teal)' }}
               onClick={() => update('videoUrl', '')}
             >
               <i className="fa-solid fa-film"></i> Add Video to this Section

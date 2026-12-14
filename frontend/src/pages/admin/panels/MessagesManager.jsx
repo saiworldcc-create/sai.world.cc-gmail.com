@@ -50,7 +50,7 @@ export default function MessagesManager() {
   return (
     <div className="admin-panel-content">
       <div className="admin-editor-header">
-        <h2 className="admin-editor-title"><i className="fa-solid fa-envelope"></i> Inquiries Inbox</h2>
+        <h2 className="admin-editor-title"><i className="fa-solid fa-envelope"></i> Messages</h2>
         <button className="admin-btn admin-btn-secondary" onClick={loadMessages}>
           <i className="fa-solid fa-rotate-right"></i> Refresh
         </button>

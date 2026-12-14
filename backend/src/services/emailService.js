@@ -274,7 +274,7 @@ async function sendBookingInvoice(bookingData, customerEmail) {
             <strong style="font-size: 13px;">What happens next?</strong><br/>
             <ul style="margin: 8px 0 0 0; padding-left: 18px; font-size: 13px; color: #475569; line-height: 1.8;">
               <li>Our pickup executive will arrive at your address with digital weighing scales, export cartons, and vacuum sealing machine.</li>
-              <li>You will receive a WhatsApp notification with live tracking updates.</li>
+              <li>Track your parcel any time on our website with your AWB number.</li>
               <li>For any queries, contact us immediately on the numbers below.</li>
             </ul>
           </div>
@@ -420,7 +420,7 @@ async function sendShipmentCreatedEmail(shipmentData, senderEmail, receiverEmail
           <p>Your shipment <strong>${awb}</strong> has been successfully booked and is being processed.</p>
           <div style="background: #F1F5F9; padding: 15px; border-radius: 8px; margin: 20px 0;">
             <p style="margin: 5px 0;"><strong>AWB:</strong> ${awb}</p>
-            <p style="margin: 5px 0;"><strong>Carrier:</strong> ${carrier}</p>
+            <p style="margin: 5px 0;"><strong>Carrier:</strong> Sai International</p>
             <p style="margin: 5px 0;"><strong>Route:</strong> ${origin} &rarr; ${destination}</p>
             <p style="margin: 5px 0;"><strong>Sender:</strong> ${sender}</p>
             <p style="margin: 5px 0;"><strong>Receiver:</strong> ${receiver}</p>
@@ -453,8 +453,39 @@ async function sendShipmentCreatedEmail(shipmentData, senderEmail, receiverEmail
   }
 }
 
+/**
+ * Password reset link (valid 30 minutes). Never contains the password.
+ */
+async function sendPasswordResetEmail(to, name, link) {
+  try {
+    const safeName = String(name || 'Customer').replace(/[<>&"]/g, '');
+    const info = await transporter.sendMail({
+      from: DEFAULT_FROM,
+      to,
+      subject: 'Reset your Sai International password',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #1E293B;">
+          <h2 style="color: #1E3446;">Reset your password</h2>
+          <p>Dear ${safeName},</p>
+          <p>We received a request to reset the password for your Sai International account.</p>
+          <p style="margin: 24px 0;">
+            <a href="${link}" style="background: #1D4ED8; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: bold;">Choose a new password</a>
+          </p>
+          <p>This link works for 30 minutes and only once. If you did not ask for this, you can ignore this email; your password stays the same.</p>
+          <p style="color: #64748B; font-size: 12px;">Sai International Couriers &amp; Cargo · Kadapa, Andhra Pradesh</p>
+        </div>`,
+    });
+    console.log(`✉️ Password reset email sent (MessageId: ${info.messageId})`);
+    return true;
+  } catch (err) {
+    console.error('Failed to send password reset email:', err.message);
+    return false;
+  }
+}
+
 module.exports = {
   transporter,
+  sendPasswordResetEmail,
   verifySMTP,
   sendBookingAlert,
   sendContactAlert,

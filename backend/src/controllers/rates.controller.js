@@ -1,33 +1,104 @@
-const fs = require('fs');
-const path = require('path');
 const AppSetting = require('../models/AppSetting');
 
-const ratesFilePath = path.join(__dirname, '../data/carrierRates.json');
+const { getRates } = require('../services/rateStore');
 let carrierData = null;
-try {
-  carrierData = JSON.parse(fs.readFileSync(ratesFilePath, 'utf8'));
-} catch (err) {
-  console.error('Failed to load carrierRates.json', err);
+// Latest price list (database first; edits apply at once, no restart)
+async function loadRates() {
+  carrierData = await getRates();
+  return carrierData;
 }
+
+const GST_RATE = 0.18;
+
+// Customer-facing services (white-label: the partner carrier is never sent to the browser)
+const SERVICES = {
+  'Sai Exp':      { name: 'Sai Express',  tagline: 'Fastest Delivery',   transit: '4-5 Business Days', carrier: 'dhl' },
+  'Sai Priority': { name: 'Sai Priority', tagline: 'Premium & Reliable', transit: '5-7 Business Days', carrier: 'ups' },
+};
 
 function roundChargeable(weight) {
   return Math.ceil(weight * 2) / 2;
 }
 
+/**
+ * Buying price for one zone's price table at a chargeable weight.
+ * - Uses the smallest listed weight that is >= the parcel (so 20.5 kg uses the 21 kg row).
+ * - Above the last row (30 kg): that row + the zone's own per-kg rate (from its 25-30 kg rows).
+ */
+function tablePrice(table, weight) {
+  if (!table) return 0;
+  const rows = Object.keys(table).map(Number).filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!rows.length) return 0;
+  const w = roundChargeable(weight);
+  const row = rows.find(r => r >= w - 1e-9);
+  if (row !== undefined) return Number(table[String(row)] ?? table[row.toFixed(1)]) || 0;
+  const top = rows[rows.length - 1];
+  const topPrice = Number(table[String(top)]) || 0;
+  const lower = rows.filter(r => r <= top - 5).pop();
+  const perKg = lower !== undefined && Number(table[String(lower)]) > 0
+    ? (topPrice - Number(table[String(lower)])) / (top - lower)
+    : topPrice / top;
+  return Math.round(topPrice + (w - top) * Math.max(perKg, 0));
+}
+
+async function marginPercent() {
+  let pct = 15;
+  const setting = await AppSetting.findOne({ key: 'profitMargin' });
+  if (setting && setting.value !== undefined) {
+    const parsed = parseFloat(setting.value);
+    if (!isNaN(parsed) && parsed >= 0 && parsed <= 300) pct = parsed;
+  }
+  return pct;
+}
+
+/**
+ * Server-side international quote. Used by the price calculator AND when a booking is saved,
+ * so the price can never be set by the browser.
+ * Returns { chargeableWeight, volWeight, options: [{ brand, name, tagline, transit, totalCost, gst, totalWithGst }] }
+ */
+async function quoteInternational({ country, actualWeight, length, width, height }) {
+  const data = await loadRates();
+  if (!data) throw Object.assign(new Error('Pricing data unavailable.'), { status: 500 });
+  const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const aw = num(actualWeight);
+  if (!country || !aw) throw Object.assign(new Error('Country and actual weight are required.'), { status: 400 });
+  if (aw > 500) throw Object.assign(new Error('For parcels over 500 kg please call us for a cargo quote.'), { status: 400 });
+  const l = Math.min(num(length), 300), w = Math.min(num(width), 300), h = Math.min(num(height), 300);
+  const volWeight = (l * w * h) / 5000;
+  const chargeableWeight = roundChargeable(Math.max(aw, volWeight));
+  const multiplier = 1 + (await marginPercent()) / 100;
+
+  const countryMap = (data.countryMap || []).find(c => c.name === country) || {};
+  const options = [];
+  for (const [brand, svc] of Object.entries(SERVICES)) {
+    const rates = data.carriers?.[svc.carrier]?.rates || {};
+    const zone = countryMap[svc.carrier] || country;
+    const table = rates[zone] || rates[zone + 'Zone'] || rates[country];
+    const cost = tablePrice(table, chargeableWeight);
+    if (cost > 0) {
+      const totalCost = Math.round(cost * multiplier);
+      const gst = Math.round(totalCost * GST_RATE);
+      options.push({ brand, name: svc.name, tagline: svc.tagline, transit: svc.transit, totalCost, gst, totalWithGst: totalCost + gst });
+    }
+  }
+  options.sort((a, b) => a.totalCost - b.totalCost);
+  return { chargeableWeight, volWeight: Math.round(volWeight * 100) / 100, actualWeight: aw, gstRate: GST_RATE, options };
+}
+
+exports.quoteInternational = quoteInternational;
+exports.GST_RATE = GST_RATE;
+
 exports.legacyGet = (req, res) => {
   res.json({ success: true, message: 'Please use POST /api/v1/rates/calculate' });
 };
 
-exports.getCountries = (req, res) => {
+exports.getCountries = async (req, res) => {
   try {
+    await loadRates();
     if (!carrierData) return res.status(500).json({ success: false, message: 'Country data unavailable.' });
 
-    const set = new Set();
-    if (carrierData.countryMap) carrierData.countryMap.forEach(c => set.add(c.name));
-    if (carrierData.carriers?.self?.rates) Object.keys(carrierData.carriers.self.rates).forEach(k => set.add(k));
-    if (carrierData.carriers?.dhl?.rates) Object.keys(carrierData.carriers.dhl.rates).forEach(k => set.add(k));
-    if (carrierData.carriers?.ups?.rates) Object.keys(carrierData.carriers.ups.rates).forEach(k => set.add(k));
-    
+    // Only countries that have an online price (zone names like "Zone 1" are not countries)
+    const set = new Set((carrierData.countryMap || []).map(c => c.name));
     const countries = Array.from(set).sort();
     return res.json({ success: true, countries });
   } catch (err) {
@@ -38,76 +109,14 @@ exports.getCountries = (req, res) => {
 
 exports.calculateRates = async (req, res) => {
   try {
-    if (!carrierData) return res.status(500).json({ success: false, message: 'Pricing data unavailable.' });
-
-    const { country, actualWeight, length, width, height } = req.body;
-    if (!country || !actualWeight) return res.status(400).json({ success: false, message: 'Country and actual weight are required.' });
-
-    const l = parseFloat(length) || 0; const w = parseFloat(width) || 0;
-    const h = parseFloat(height) || 0; const aw = parseFloat(actualWeight) || 0;
-
-    if (aw <= 0) {
-      return res.status(400).json({ success: false, message: 'Actual weight must be greater than 0 kg.' });
+    const q = await quoteInternational(req.body || {});
+    if (!q.options.length) {
+      return res.status(404).json({ success: false, message: `No service for ${req.body.country} yet. Please call us for a quote.` });
     }
-
-    const volWeight = (l * w * h) / 5000;
-    const chargeableWeight = Math.max(aw, volWeight);
-    const weightKey = roundChargeable(chargeableWeight).toString();
-
-    let marginPercent = 15;
-    const setting = await AppSetting.findOne({ key: 'profitMargin' });
-    if (setting && setting.value !== undefined) {
-      const parsed = parseFloat(setting.value);
-      if (!isNaN(parsed)) marginPercent = parsed;
-    }
-    const marginMultiplier = 1 + (marginPercent / 100);
-
-    const countryMap = carrierData.countryMap.find(c => c.name === country) || {};
-    const results = [];
-
-    // --- 1. Sai Exp (DHL) ---
-    const dhlZone = countryMap.dhl || country;
-    const dhlRates = carrierData.carriers.dhl?.rates?.[dhlZone] || carrierData.carriers.dhl?.rates?.[dhlZone + 'Zone'] || carrierData.carriers.dhl?.rates?.[country];
-    if (dhlRates) {
-      let cost = 0;
-      if (dhlRates[weightKey]) cost = dhlRates[weightKey];
-      else if (chargeableWeight > 30) cost = 30000 + ((chargeableWeight - 30) * 900); 
-      if (cost > 0) results.push({ brand: 'Sai Exp', tagline: 'Fastest Delivery', poweredBy: 'DHL', transit: '4-5 Business Days', baseCost: cost, totalCost: Math.round(cost * marginMultiplier), icon: 'fa-plane-departure', color: '#D40511' });
-    }
-
-    // --- 2. Sai Priority (UPS) ---
-    const upsZone = countryMap.ups || country;
-    const upsRates = carrierData.carriers.ups?.rates?.[upsZone] || carrierData.carriers.ups?.rates?.[country];
-    if (upsRates) {
-      let cost = 0;
-      if (upsRates[weightKey]) cost = upsRates[weightKey];
-      else if (chargeableWeight > 30) cost = 32000 + ((chargeableWeight - 30) * 950); 
-      if (cost > 0) results.push({ brand: 'Sai Priority', tagline: 'Premium & Reliable', poweredBy: 'UPS', transit: '5-7 Business Days', baseCost: cost, totalCost: Math.round(cost * marginMultiplier), icon: 'fa-shield-halved', color: '#F59E0B' });
-    }
-
-    // --- 3. Sai Self (SELF) ---
-    const selfZone = countryMap.self || country;
-    let selfRates = carrierData.carriers.self?.rates?.[selfZone] || carrierData.carriers.self?.rates?.[country];
-    if (!selfRates) selfRates = carrierData.carriers.self?.rates?.['Zone-1'];
-    
-    if (selfRates) {
-      let cost = 0;
-      if (selfRates["6.0"]) {
-        const calcWeight = Math.max(chargeableWeight, 6.0);
-        const extraHalfKgs = Math.ceil((calcWeight - 6.0) * 2);
-        cost = selfRates["6.0"] + (extraHalfKgs * (selfRates["add0.5"] || 0));
-      } else if (selfRates["base1"]) cost = chargeableWeight * selfRates["base1"];
-      else if (selfRates[weightKey]) cost = selfRates[weightKey];
-      
-      if (cost > 0) results.push({ brand: 'Sai Self', tagline: 'Most Economical', poweredBy: 'Sai Internal', transit: '8-12 Business Days', baseCost: cost, totalCost: Math.round(cost * marginMultiplier), icon: 'fa-box-open', color: '#3CC8C8' });
-    }
-
-    if (results.length === 0) return res.status(404).json({ success: false, message: `Rates not found for ${country}. Please contact support.` });
-
-    results.sort((a, b) => a.totalCost - b.totalCost);
-
-    return res.json({ success: true, chargeableWeight, volWeight, actualWeight: aw, marginApplied: marginPercent, options: results });
+    // Only what the customer may see: Sai service names and prices. No partner carrier, buying price or margin.
+    return res.json({ success: true, ...q });
   } catch (err) {
+    if (err.status && err.status < 500) return res.status(err.status).json({ success: false, message: err.message });
     console.error('Calculate rate error:', err);
     res.status(500).json({ success: false, message: 'Server error calculating rates.' });
   }

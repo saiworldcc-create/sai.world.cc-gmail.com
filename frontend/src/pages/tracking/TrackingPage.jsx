@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import usePageContent from '../../hooks/usePageContent';
 import { trackShipment, updateDeliveryPreferences, uploadTrackingDocument } from '../../services/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { io } from 'socket.io-client';
+import LiveTripMap from '../../components/common/LiveTripMap';
+import useLiveTrip from '../../hooks/useLiveTrip';
 
 const INTERNATIONAL_STEPS = [
   { num: 1, title: 'Picked Up', sub: 'Hub / Branch', icon: 'fa-truck-ramp-box' },
@@ -28,8 +29,6 @@ export default function TrackingPage() {
   const awbParam = searchParams.get('awb') || '';
 
   const [inputAwb, setInputAwb] = useState(awbParam);
-  const [liveLocation, setLiveLocation] = useState(null);
-  const [socket, setSocket] = useState(null);
 
   // Missing Modal and Form States
   const [showPrefModal, setShowPrefModal] = useState(false);
@@ -101,7 +100,9 @@ export default function TrackingPage() {
         })),
         exception: dbData.exception,
         documents: dbData.documents,
-        deliveryPreferences: dbData.deliveryPreferences
+        deliveryPreferences: dbData.deliveryPreferences,
+        canManage: Boolean(dbData.canManage),
+        liveTrip: dbData.liveTrip || null,
       };
     }
     return uiData;
@@ -176,22 +177,8 @@ export default function TrackingPage() {
     }
   });
 
-  // Socket.io integration for Live Tracking
-  useEffect(() => {
-    if (trackingData && trackingData.stage === 4) { // Only track if Out for Delivery
-      // In development, you might need to point this to your specific backend URL like 'http://localhost:5000'
-      const newSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000');
-      setSocket(newSocket);
-
-      newSocket.emit('customer_join_awb', trackingData.awb);
-
-      newSocket.on('live_location_update', (data) => {
-        setLiveLocation(data);
-      });
-
-      return () => newSocket.close();
-    }
-  }, [trackingData]);
+  // Live updates (Zomato-style): the rider's position while out for delivery, and status changes
+  const liveTrip = useLiveTrip(trackingData?.awb, trackingData?.stage, trackingData?.liveTrip, refetch);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -320,22 +307,9 @@ export default function TrackingPage() {
                   </div>
                 </div>
 
-                {/* Live GPS Radar UI */}
-                {liveLocation && (
-                  <div style={{ margin: '2rem 0', padding: '1.5rem', background: '#0a192f', borderRadius: '12px', color: '#fff', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                    <div style={{ position: 'relative', width: '60px', height: '60px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                      <div style={{ position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', border: '2px solid var(--accent-coral)', animation: 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite' }}></div>
-                      <i className="fa-solid fa-truck-fast" style={{ fontSize: '1.5rem', color: 'var(--accent-coral)', zIndex: 1 }}></i>
-                    </div>
-                    <div>
-                      <h4 style={{ margin: '0 0 0.25rem 0', color: 'var(--accent-teal)' }}>Live GPS Signal Active</h4>
-                      <p style={{ margin: 0, fontSize: '0.9rem', color: '#8892b0' }}>
-                        Driver is currently on the move. <br/>
-                        <strong>Coordinates:</strong> {liveLocation.lat.toFixed(5)}, {liveLocation.lng.toFixed(5)} <br/>
-                        <strong>Last Updated:</strong> {new Date(liveLocation.timestamp).toLocaleTimeString()}
-                      </p>
-                    </div>
-                  </div>
+                {/* Live delivery map (only while out for delivery) */}
+                {liveTrip && (
+                  <LiveTripMap trip={liveTrip} riderName={trackingData.liveTrip?.riderName} isOwner={trackingData.canManage} />
                 )}
 
                 {/* Exception Alert & User Action */}
@@ -344,11 +318,17 @@ export default function TrackingPage() {
                     <h4 style={{ color: '#856404', margin: '0 0 0.5rem 0' }}><i className="fa-solid fa-triangle-exclamation"></i> Action Required: {trackingData.exception.reason}</h4>
                     <p style={{ color: '#856404', marginBottom: '1rem', fontSize: '0.95rem' }}>{trackingData.exception.actionRequired}</p>
                     
+                    {!trackingData.canManage ? (
+                      <p style={{ color: '#856404', margin: 0, fontSize: '0.9rem' }}>
+                        <Link to="/login" style={{ color: '#856404', fontWeight: 700 }}>Log in</Link> with the account that booked this parcel to upload documents.
+                      </p>
+                    ) : (
                     <form onSubmit={handleUploadDoc} style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                       <input type="text" placeholder="Document Title (e.g. KYC, Invoice)" value={docTitle} onChange={e => setDocTitle(e.target.value)} required style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid #ccc' }} />
                       <input type="url" placeholder="Document URL (ImageKit/Drive link)" value={docUrl} onChange={e => setDocUrl(e.target.value)} required style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid #ccc', flex: 1 }} />
                       <button type="submit" className="btn btn-primary" style={{ padding: '0.5rem 1rem' }}>Upload Document</button>
                     </form>
+                    )}
                   </div>
                 )}
 
@@ -363,12 +343,18 @@ export default function TrackingPage() {
                       </div>
                     )}
                   </div>
-                  <button onClick={() => setShowPrefModal(!showPrefModal)} className="btn btn-outline" style={{ borderColor: '#3C9290', color: '#3C9290' }}>
-                    Modify Preferences
-                  </button>
+                  {trackingData.canManage ? (
+                    <button onClick={() => setShowPrefModal(!showPrefModal)} className="btn btn-outline" style={{ borderColor: '#3C9290', color: '#3C9290' }}>
+                      Modify Preferences
+                    </button>
+                  ) : (
+                    <p style={{ margin: 0, color: '#4A6B82', fontSize: '0.85rem', maxWidth: 320 }}>
+                      <Link to="/login" style={{ color: '#3C9290', fontWeight: 700 }}>Log in</Link> with the account that booked this parcel to change delivery preferences.
+                    </p>
+                  )}
                 </div>
 
-                {showPrefModal && (
+                {showPrefModal && trackingData.canManage && (
                   <form onSubmit={handleUpdatePref} style={{ padding: '1.5rem', background: '#fff', border: '1px solid #ddd', borderRadius: 'var(--radius-md)', marginBottom: '2rem' }}>
                     <h5 style={{ margin: '0 0 1rem 0' }}>Update Instructions</h5>
                     <div style={{ marginBottom: '1rem' }}>

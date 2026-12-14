@@ -16,7 +16,7 @@ This document defines every environment variable across the Backend, Frontend, a
 | `JWT_SECRET` | **Required** | **Secret** | *None* | Secret key used to sign and verify JSON Web Tokens. In production, must be $\ge 32$ characters high-entropy hex string. |
 | `JWT_EXPIRES_IN` | Optional | Public | `7d` | Token expiration duration (e.g., `7d`, `24h`, `30d`). |
 | `ADMIN_EMAIL` | Optional | Public | `sai.world.cc@gmail.com` | Default email for seeding the initial Super Admin account during database bootstrapping. |
-| `ADMIN_PASSWORD` | Optional | **Secret** | `SaiAdmin@2026` | Default password for seeding the initial Super Admin account. Change immediately upon deployment. |
+| `ADMIN_PASSWORD` | Optional | **Secret** | `change_me_to_a_strong_password` | Default password for seeding the initial Super Admin account. Change immediately upon deployment. |
 | `CORS_ORIGIN` | **Required in Prod** | Public | `*` | Comma-separated list of allowed origins (e.g., `https://sai-international.com,https://admin.sai-international.com`). |
 | `REDIS_URL` | Optional | **Secret** | *None* | Redis connection URI (`redis://` or `rediss://`). If omitted, system falls back to in-memory queue. |
 | `RAZORPAY_KEY_ID` | Optional | Public | *None* | Razorpay merchant key ID (`rzp_test_...` or `rzp_live_...`). Required for online payment bookings. |

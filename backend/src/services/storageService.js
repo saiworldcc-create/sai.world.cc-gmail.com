@@ -72,9 +72,11 @@ class StorageService {
       const filePath = path.join(targetFolder, sanitizedFileName);
       fs.writeFileSync(filePath, buffer);
 
-      const serverPort = process.env.PORT || 5000;
       const relativePath = `/uploads/${folder}/${sanitizedFileName}`.replace(/\/+/g, '/');
-      const publicUrl = `http://localhost:${serverPort}${relativePath}`;
+      // The server's public address (Render sets RENDER_EXTERNAL_URL itself); localhost only on a developer's computer.
+      // Note: files on Render's disk are wiped on every redeploy — set the ImageKit keys so photos are kept.
+      const base = (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 5000}`).replace(/\/$/, '');
+      const publicUrl = `${base}${relativePath}`;
 
       return {
         success: true,
@@ -121,17 +123,24 @@ class StorageService {
    * Delete file
    */
   async deleteFile(fileId) {
+    if (typeof fileId !== 'string' || fileId.length > 300) return { success: false, message: 'Unknown file' };
     if (fileId.startsWith('local_')) {
-      // Local file removal
+      // Local file removal: only plain names inside the uploads folder (no "../" tricks)
       const parts = fileId.replace('local_', '').split('_');
       const folder = parts[0];
       const filename = parts.slice(1).join('_');
-      const filePath = path.join(UPLOADS_DIR, folder, filename);
+      const SAFE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+      if (!SAFE.test(folder) || !SAFE.test(filename) || filename.includes('..')) {
+        return { success: false, message: 'Unknown file' };
+      }
+      const filePath = path.resolve(UPLOADS_DIR, folder, filename);
+      if (!filePath.startsWith(path.resolve(UPLOADS_DIR) + path.sep)) return { success: false, message: 'Unknown file' };
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
       }
       return { success: true, message: 'Local file deleted' };
     }
+    if (!/^[A-Za-z0-9_-]+$/.test(fileId)) return { success: false, message: 'Unknown file' };
 
     if (imagekitClient) {
       await imagekitClient.deleteFile(fileId);

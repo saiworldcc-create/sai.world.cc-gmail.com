@@ -44,7 +44,14 @@ const shipmentSchema = new mongoose.Schema(
     liveLocation: {
       lat: { type: Number },
       lng: { type: Number },
+      heading: { type: Number },
       timestamp: { type: Date }
+    },
+    // Where the parcel is going on the map (found from the delivery address when it goes out for delivery)
+    destLocation: {
+      lat: { type: Number },
+      lng: { type: Number },
+      precise: { type: Boolean, default: false }
     },
     pod: {
       signatureUrl: { type: String },

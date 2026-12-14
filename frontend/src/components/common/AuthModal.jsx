@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useUser } from '../../context/UserContext';
 import { GoogleLogin } from '@react-oauth/google';
 
 export default function AuthModal() {
   const { isAuthModalOpen, closeAuthModal, login, register, loginWithGoogle } = useUser();
-  const navigate = useNavigate();
   
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', password: '' });
@@ -29,30 +27,22 @@ export default function AuthModal() {
     e.preventDefault();
     setError('');
     
-    try {
-      if (isLoginMode) {
-        await login(formData);
-        closeAuthModal();
-        navigate('/dashboard');
-      } else {
-        await register(formData);
-        closeAuthModal();
-        navigate('/dashboard');
-      }
-    } catch (err) {
-      setError(err.message || 'Authentication failed. Please try again.');
+    // Stay on the same page after logging in (so a half-filled booking is not lost)
+    const result = isLoginMode
+      ? await login(formData.email.trim(), formData.password)
+      : await register(formData.name.trim(), formData.email.trim(), formData.password, formData.phone.trim());
+    if (result?.success) {
+      setFormData({ name: '', email: '', phone: '', password: '' });
+      closeAuthModal();
+    } else {
+      setError(result?.message || 'Authentication failed. Please try again.');
     }
   };
 
   const handleGoogleSuccess = async (tokenResponse) => {
-    try {
-      await loginWithGoogle(tokenResponse.credential);
-      closeAuthModal();
-      navigate('/dashboard');
-    } catch (err) {
-      setError('Google login failed. Please try again.');
-      console.error(err);
-    }
+    const result = await loginWithGoogle(tokenResponse.credential);
+    if (result?.success) closeAuthModal();
+    else setError(result?.message || 'Google login failed. Please try again.');
   };
 
   return (

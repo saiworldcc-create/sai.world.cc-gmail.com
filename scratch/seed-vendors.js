@@ -1,3 +1,5 @@
+// Password comes from the VENDOR_PASSWORD environment variable (no built-in default).
+const vendorPassword = () => { if (!process.env.VENDOR_PASSWORD) { console.error('Set VENDOR_PASSWORD first.'); process.exit(1); } return process.env.VENDOR_PASSWORD; };
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
@@ -25,11 +27,11 @@ const VendorOrganization = mongoose.model('VendorOrganization', vendorOrgSchema)
 
 async function seedVendors() {
   try {
-    const mongoUri = 'mongodb+srv://userOne:userOne123@cluster0.xatyxzv.mongodb.net/sai_international?retryWrites=true&w=majority';
+    const mongoUri = process.env.MONGODB_URI;
     await mongoose.connect(mongoUri);
     console.log('Connected to DB');
 
-    const passwordHash = await bcrypt.hash('vendor123', 10);
+    const passwordHash = await bcrypt.hash(vendorPassword(), 10);
 
     // Vendor 1: Verified
     const v1 = await User.findOneAndUpdate(
@@ -56,8 +58,8 @@ async function seedVendors() {
     );
 
     console.log('✅ Test vendors created successfully!');
-    console.log('1. Verified Vendor: vendor1@test.com / vendor123');
-    console.log('2. Unverified Vendor: vendor2@test.com / vendor123');
+    console.log('1. Verified Vendor: vendor1@test.com / (VENDOR_PASSWORD)');
+    console.log('2. Unverified Vendor: vendor2@test.com / (VENDOR_PASSWORD)');
     process.exit(0);
   } catch (err) {
     console.error(err);

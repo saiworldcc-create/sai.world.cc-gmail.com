@@ -209,7 +209,7 @@ export default function Navbar() {
                 Home
               </NavLink>
             </li>
-            <li className="nav-menu-item mobile-only-item">
+            <li className="nav-menu-item mobile-only-item nav-app-phone-only">
               <NavLink to="/customer" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={() => { setMenuOpen(false); setActiveDropdown(null); }} style={{ color: '#38bdf8' }}>
                 <i className="fa-solid fa-mobile-screen-button" style={{ marginRight: '8px' }}></i> Customer Mobile App
               </NavLink>

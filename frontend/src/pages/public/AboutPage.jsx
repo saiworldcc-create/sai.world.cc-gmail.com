@@ -124,7 +124,7 @@ export default function AboutPage() {
               )}
             </div>
             <div className="reveal-init stagger-2">
-              <h2>{(!s.heading || s.heading.includes('Andhra Pradesh')) ? 'Connecting India with the World Since Day One' : s.heading}</h2>
+              <h2>{s.heading || 'Connecting India with the World Since Day One'}</h2>
               {(s.paragraphs && s.paragraphs.length > 0 ? s.paragraphs : [
                 "Sai International Couriers & Cargo was established with one clear mission — to provide families, students, and commercial exporters across India, Andhra Pradesh, and Telangana with a reliable, affordable, and transparent international courier solution.",
                 "Under the visionary leadership of Managing Directors S. Chandra Babu and S. Junaid Mohuddin, we have grown from our founding office in Kadapa to a premier global shipping network serving thousands of satisfied NRI families and commercial exporters every month across major Indian metros and regional hubs.",

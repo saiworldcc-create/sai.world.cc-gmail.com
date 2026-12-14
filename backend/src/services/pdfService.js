@@ -160,7 +160,7 @@ function generateBookingInvoicePDF(bookingData) {
       doc.fontSize(9).fillColor('#475569').font('Helvetica');
       const nextSteps = [
         '• Our pickup executive will arrive at your address with digital weighing scales, export cartons, and vacuum sealing machine.',
-        '• You will receive a WhatsApp notification with live tracking updates.',
+        '• Track your parcel any time at saiexpresscourier.com/tracking with your AWB number.',
         '• For any queries, contact us immediately on the numbers below.',
       ];
       let stepY = currentY + 28;

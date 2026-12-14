@@ -5,9 +5,13 @@ import api from '../services/api';
 const UserContext = createContext();
 
 export function UserProvider({ children }) {
-  const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('userToken') || null);
-  const [loading, setLoading] = useState(true);
+  // Show the app at once with the details saved on this device; the login is checked in the background
+  const [user, setUser] = useState(() => {
+    if (!localStorage.getItem('userToken')) return null;
+    try { return JSON.parse(localStorage.getItem('userInfo') || 'null'); } catch { return null; }
+  });
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('userToken')) && !user);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // Synchronize token state and headers
@@ -32,14 +36,24 @@ export function UserProvider({ children }) {
         const res = await api.get('/users/me');
         if (res && res.success) {
           setUser(res.user);
+          try { localStorage.setItem('userInfo', JSON.stringify(res.user)); } catch { /* ignore */ }
         } else {
           setToken(null);
           setUser(null);
         }
       } catch (err) {
         console.warn('User profile session verification:', err.message);
-        setToken(null);
-        setUser(null);
+        if (err.status === 401 || err.status === 403) {
+          // The login really expired
+          setToken(null);
+          setUser(null);
+        } else {
+          // Offline or server waking up: stay signed in with the details saved on this device
+          try {
+            const saved = JSON.parse(localStorage.getItem('userInfo') || 'null');
+            if (saved) setUser(saved);
+          } catch { /* ignore */ }
+        }
       } finally {
         setLoading(false);
       }
@@ -47,12 +61,20 @@ export function UserProvider({ children }) {
     fetchUser();
   }, [token]);
 
+  // api.js tells us when the server says the login expired
+  useEffect(() => {
+    const onExpired = () => { setToken(null); setUser(null); };
+    window.addEventListener('sai:session-expired', onExpired);
+    return () => window.removeEventListener('sai:session-expired', onExpired);
+  }, []);
+
   const login = async (email, password) => {
     try {
       const res = await api.post('/users/login', { email, password });
       if (res && res.success) {
         setToken(res.token);
         setUser(res.user);
+        try { localStorage.setItem('userInfo', JSON.stringify(res.user)); } catch { /* ignore */ }
         return { success: true, user: res.user };
       }
       return { success: false, message: res?.message || 'Login failed' };
@@ -89,18 +111,20 @@ export function UserProvider({ children }) {
     }
   };
 
-  const logout = () => {
+  // redirectTo: where to go after signing out (null = stay on the current screen)
+  const logout = (redirectTo = '/login') => {
     setToken(null);
     setUser(null);
     localStorage.removeItem('userToken');
-    window.location.href = '/login';
+    localStorage.removeItem('userInfo');
+    if (redirectTo) window.location.href = redirectTo;
   };
 
   const openAuthModal = () => setIsAuthModalOpen(true);
   const closeAuthModal = () => setIsAuthModalOpen(false);
 
   return (
-    <UserContext.Provider value={{ user, token, loading, login, loginUser: login, register, loginWithGoogle, logout, isAuth: !!user, isAuthModalOpen, openAuthModal, closeAuthModal }}>
+    <UserContext.Provider value={{ user, token, loading, updateUser: setUser, login, loginUser: login, register, loginWithGoogle, logout, isAuth: !!user, isAuthModalOpen, openAuthModal, closeAuthModal }}>
       {!loading && children}
     </UserContext.Provider>
   );

@@ -84,11 +84,32 @@ exports.placeOrder = async (req, res) => {
       return res.status(400).json({ success: false, message: 'At least one item is required.' });
     }
 
-    const order = await EcomOrder.create({ customer, items, total, sendAbroad, receiver, paymentMethod: paymentMethod || 'COD' });
+    // Prices and total come from the shop's own product list, never from the browser
+    if (items.length > 50) return res.status(400).json({ success: false, message: 'Too many items in one order.' });
+    const ids = items.map(i => i && i.productId).filter(Boolean);
+    const products = await EcomProduct.find({ _id: { $in: ids }, isActive: { $ne: false } }).lean();
+    const byId = new Map(products.map(p => [String(p._id), p]));
+    const cleanItems = [];
+    for (const it of items) {
+      const p = byId.get(String(it && it.productId));
+      const qty = Math.floor(Number(it && it.qty));
+      if (!p || !(qty >= 1 && qty <= 100)) {
+        return res.status(400).json({ success: false, message: 'One of the items is no longer available. Please refresh the shop and try again.' });
+      }
+      cleanItems.push({ productId: p._id, name: p.name, shopName: p.shopName || '', price: p.price, qty, image: p.image || '' });
+    }
+    const serverTotal = cleanItems.reduce((t, i) => t + i.price * i.qty, 0);
+    const str = (v, max = 300) => String(v || '').trim().slice(0, max);
+    const order = await EcomOrder.create({
+      customer: { name: str(customer.name, 120), phone: str(customer.phone, 30), email: str(customer.email, 200), address: str(customer.address, 500) },
+      items: cleanItems, total: serverTotal, sendAbroad: Boolean(sendAbroad),
+      receiver: receiver ? { country: str(receiver.country, 80), name: str(receiver.name, 120), phone: str(receiver.phone, 30), address: str(receiver.address, 500) } : undefined,
+      paymentMethod: 'COD', // online payment is not switched on yet
+    });
 
     sendOrderAlert(order).catch(err => console.error('Order alert email failed:', err.message));
     Notification.create({
-      title: 'New Store Order', message: `${customer.name} placed an order for ₹${total}`,
+      title: 'New Store Order', message: `${order.customer.name} placed an order for ₹${order.total}`,
       type: 'order', link: '/admin/ecommerce'
     }).catch(err => console.error('Failed to create notification:', err));
 

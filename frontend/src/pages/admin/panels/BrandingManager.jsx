@@ -125,11 +125,11 @@ export default function BrandingManager() {
       {/* Live Navbar Preview Box */}
       <div className="admin-settings-card" style={{ marginBottom: '1.75rem' }}>
         <h4><i className="fa-solid fa-eye"></i> Live Navbar Preview</h4>
-        <p style={{ fontSize: '0.85rem', color: '#7091A8', marginBottom: '1rem' }}>
+        <p style={{ fontSize: '0.85rem', color: '#64748B', marginBottom: '1rem' }}>
           This is how your brand section will appear inside the floating navbar capsule.
         </p>
 
-        <div style={{ background: 'linear-gradient(135deg, #1E3446 0%, #0F2537 100%)', padding: '1.5rem', borderRadius: '16px', display: 'flex', justifyContent: 'center' }}>
+        <div style={{ background: 'linear-gradient(135deg, #0F172A 0%, #0B1220 100%)', padding: '1.5rem', borderRadius: '16px', display: 'flex', justifyContent: 'center' }}>
           <div style={{ background: 'rgba(255, 255, 255, 0.95)', padding: '0.5rem 1.5rem', borderRadius: '9999px', display: 'inline-flex', alignItems: 'center', gap: '0.75rem', boxShadow: '0 8px 30px rgba(0,0,0,0.2)' }}>
             {branding.logo?.url ? (
               <img
@@ -138,14 +138,14 @@ export default function BrandingManager() {
                 style={{ height: `${branding.logo.height || 46}px`, maxWidth: '200px', objectFit: 'contain', display: 'block' }}
               />
             ) : (
-              <div style={{ width: '36px', height: '36px', background: '#1E3446', color: '#E97856', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: '36px', height: '36px', background: '#0F172A', color: '#F97316', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <i className="fa-solid fa-plane-departure"></i>
               </div>
             )}
             {branding.logo?.showText && (
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontWeight: 900, color: '#1E3446', fontSize: '1.2rem', lineHeight: 1 }}>{branding.header?.companyName || 'SAI'}</span>
-                <span style={{ fontSize: '0.62rem', fontWeight: 800, color: '#E97856', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{branding.header?.tagline || 'International Couriers'}</span>
+                <span style={{ fontWeight: 900, color: '#0F172A', fontSize: '1.2rem', lineHeight: 1 }}>{branding.header?.companyName || 'SAI'}</span>
+                <span style={{ fontSize: '0.62rem', fontWeight: 800, color: '#F97316', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{branding.header?.tagline || 'International Couriers'}</span>
               </div>
             )}
           </div>
@@ -180,7 +180,7 @@ export default function BrandingManager() {
               onChange={(e) => updateLogo('url', e.target.value)}
               placeholder="e.g. /assets/images/sai_logo_transparent.png or https://..."
             />
-            <span style={{ fontSize: '0.78rem', color: '#7091A8' }}>
+            <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
               Supports transparent PNG, SVG, or JPG image format.
             </span>
           </div>
@@ -233,7 +233,7 @@ export default function BrandingManager() {
               onChange={(e) => updateLogo('showText', e.target.checked)}
               style={{ width: '18px', height: '18px', cursor: 'pointer' }}
             />
-            <label htmlFor="show-text-toggle" style={{ fontSize: '0.9rem', color: '#1E3446', fontWeight: 600, cursor: 'pointer' }}>
+            <label htmlFor="show-text-toggle" style={{ fontSize: '0.9rem', color: '#0F172A', fontWeight: 600, cursor: 'pointer' }}>
               Show text brand name next to logo (optional)
             </label>
           </div>

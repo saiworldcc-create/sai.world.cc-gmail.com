@@ -417,13 +417,15 @@ export default function EcommerceLogisticsPage() {
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#4A6B82', marginBottom: '0.6rem' }}>Payment Method *</label>
                       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                        {['COD', 'Card', 'UPI'].map(method => (
+                        {/* Only pay-on-delivery until online payment (Razorpay) is switched on; card/UPI here never collected money */}
+                        {['COD'].map(method => (
                           <label key={method} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '0.8rem 1rem', background: customerDetails.paymentMethod === method ? '#E8F5E9' : '#FAFBFC', border: `1px solid ${customerDetails.paymentMethod === method ? '#27AE60' : '#D5DEE5'}`, borderRadius: '8px', flex: 1, minWidth: '100px', transition: 'all 0.2s', fontWeight: 600, color: customerDetails.paymentMethod === method ? '#1E3446' : '#7091A8' }}>
                             <input type="radio" name="paymentMethod" value={method} checked={customerDetails.paymentMethod === method} onChange={e => setCustomerDetails({...customerDetails, paymentMethod: e.target.value})} style={{ cursor: 'pointer' }} />
-                            {method === 'COD' ? 'Cash on Delivery' : method}
+                            {method === 'COD' ? 'Pay on delivery (cash or UPI to the delivery partner)' : method}
                           </label>
                         ))}
                       </div>
+                      <p style={{ fontSize: '0.8rem', color: '#4A6B82', margin: '0.5rem 0 0' }}>Online card payment is coming soon.</p>
                     </div>
                   </div>
                 </div>

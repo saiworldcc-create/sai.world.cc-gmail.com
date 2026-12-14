@@ -8,6 +8,7 @@ const TABS = [
   { id: 'privacy-3', title: 'How We Use Data', isRoute: false },
   { id: 'privacy-4', title: 'Airline & Customs Sharing', isRoute: false },
   { id: 'privacy-5', title: 'Security & 256-Bit SSL', isRoute: false },
+  { id: 'privacy-cookies', title: 'Cookies & Your Device', isRoute: false },
   { id: 'privacy-6', title: 'Data Retention Rules', isRoute: false },
   { id: 'privacy-7', title: 'Your Legal Rights', isRoute: false },
   { id: 'privacy-8', title: 'Grievance Officer', isRoute: false },
@@ -243,7 +244,7 @@ export default function PrivacyPolicyPage() {
               <li>Generating and printing official Air Waybills (AWBs) and barcoded shipping labels;</li>
               <li>Dispatching mobile doorstep pickup vehicles to your home or office;</li>
               <li>Transmitting flight cargo manifests to scheduled international airlines operating from Rajiv Gandhi International Airport (RGIA) Hyderabad;</li>
-              <li>Providing real-time automated tracking alerts via SMS, WhatsApp, and email;</li>
+              <li>Sending booking confirmations and invoices by email, and showing your parcel's progress on our tracking page (including the delivery partner's live location while your parcel is out for delivery);</li>
               <li>Resolving shipment inquiries, claims, and providing customer care assistance.</li>
             </ul>
           </article>
@@ -254,7 +255,7 @@ export default function PrivacyPolicyPage() {
               <span className="num">4.</span> Third-Party Disclosures &amp; International Forwarders
             </h2>
             <p className="oracle-clause-p">
-              4.1. <strong>Operational Forwarding Partners:</strong> To execute end-to-end global delivery across 195+ destination countries, consignment manifests and customs invoices are shared securely with verified international logistics networks (such as DHL Express, FedEx, UPS, Aramex, and local national postal authorities).
+              4.1. <strong>Operational Forwarding Partners:</strong> To execute end-to-end global delivery across 195+ destination countries, consignment manifests and customs invoices are shared securely with verified international logistics partners, airlines and national postal authorities, only as needed to carry and clear your parcel.
             </p>
             <p className="oracle-clause-p">
               4.2. <strong>Statutory Authorities:</strong> We are legally obligated to disclose shipping records and identity credentials to law enforcement, Indian Customs, CISF airport security, and destination customs authorities upon receipt of a lawful warrant or regulatory audit notice.
@@ -274,10 +275,56 @@ export default function PrivacyPolicyPage() {
             </p>
           </article>
 
+          {/* Section 6: cookies */}
+          <article id="privacy-cookies" className="oracle-clause-item">
+            <h2 className="oracle-clause-heading teal-theme">
+              <span className="num">6.</span> Cookies &amp; Data Stored on Your Device
+            </h2>
+            <p className="oracle-clause-p">
+              6.1. <strong>Always used (needed for the website to work).</strong> These are kept only in your own browser or phone. They are not sold and not used for advertising:
+            </p>
+            <div style={{ overflowX: 'auto', margin: '1rem 0' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.93rem', minWidth: '520px' }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '0.6rem', borderBottom: '1px solid rgba(255,255,255,0.15)', color: '#FFFFFF' }}>What is stored</th>
+                    <th style={{ textAlign: 'left', padding: '0.6rem', borderBottom: '1px solid rgba(255,255,255,0.15)', color: '#FFFFFF' }}>Why</th>
+                    <th style={{ textAlign: 'left', padding: '0.6rem', borderBottom: '1px solid rgba(255,255,255,0.15)', color: '#FFFFFF' }}>How long</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['Your login (customer, driver or staff)', 'Keeps you signed in', 'Until you log out (customer logins expire after 30 days)'],
+                    ['Language choice ("googtrans" cookie)', 'Remembers the language you picked', 'Until you change it or clear your browser'],
+                    ['Your cookie choice (Accept or Reject)', 'So the banner does not keep asking', 'Until you clear your browser'],
+                    ['A half-filled booking form', 'So your details are not lost if you log in or refresh the page', 'Deleted when you close the tab or finish booking'],
+                    ['Driver app: updates made without internet', 'Sent automatically when the phone is back online', 'Until they are sent'],
+                    ['Saved copy of page text', 'Makes pages load faster', 'Deleted when you close the tab'],
+                  ].map(([what, why, how]) => (
+                    <tr key={what}>
+                      <td style={{ padding: '0.6rem', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>{what}</td>
+                      <td style={{ padding: '0.6rem', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>{why}</td>
+                      <td style={{ padding: '0.6rem', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>{how}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="oracle-clause-p">
+              6.2. <strong>Only if you press "Accept": Google Analytics.</strong> It counts visits (how many people visit, which pages they open and from which country) so we can improve the website. This information is processed by Google. If you press "Reject", Google Analytics is not started at all.
+            </p>
+            <p className="oracle-clause-p">
+              6.3. <strong>Not used:</strong> we do not use advertising cookies, we do not track you on other websites, and we do not sell your data.
+            </p>
+            <p className="oracle-clause-p">
+              6.4. <strong>Changing your choice:</strong> clear this website's data in your browser settings. The banner will ask again on your next visit.
+            </p>
+          </article>
+
           {/* Section 6 */}
           <article id="privacy-6" className="oracle-clause-item">
             <h2 className="oracle-clause-heading teal-theme">
-              <span className="num">6.</span> Data Retention Period
+              <span className="num">7.</span> Data Retention Period
             </h2>
             <p className="oracle-clause-p">
               Under the Indian Customs Act and export documentation regulations, international shipping manifests and supporting KYC records must be retained for a statutory audit period of <strong>five (5) to seven (7) years</strong> following the financial year of export. Once the statutory retention period expires, files are permanently shredded or cryptographically deleted.
@@ -287,7 +334,7 @@ export default function PrivacyPolicyPage() {
           {/* Section 7 */}
           <article id="privacy-7" className="oracle-clause-item">
             <h2 className="oracle-clause-heading teal-theme">
-              <span className="num">7.</span> Your Legal Rights (DPDP Act 2023)
+              <span className="num">8.</span> Your Legal Rights (DPDP Act 2023)
             </h2>
             <p className="oracle-clause-p">
               Subject to mandatory customs and statutory retention requirements, you have the right to:
@@ -295,7 +342,7 @@ export default function PrivacyPolicyPage() {
             <ul className="oracle-clause-list teal-theme">
               <li>Request confirmation and summary of personal data held about you;</li>
               <li>Request correction of inaccurate or outdated contact details;</li>
-              <li>Withdraw consent for optional promotional alerts via SMS or WhatsApp;</li>
+              <li>Withdraw consent for visit counting (Google Analytics) at any time by clearing this website's data in your browser and choosing "Reject" on the cookie banner;</li>
               <li>File a grievance regarding data handling with our designated Data Grievance Officer.</li>
             </ul>
           </article>
@@ -303,7 +350,7 @@ export default function PrivacyPolicyPage() {
           {/* Section 8 */}
           <article id="privacy-8" className="oracle-clause-item">
             <h2 className="oracle-clause-heading teal-theme">
-              <span className="num">8.</span> Grievance Officer &amp; Privacy Contact
+              <span className="num">9.</span> Grievance Officer &amp; Privacy Contact
             </h2>
             <p className="oracle-clause-p">
               In accordance with the <strong>Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011</strong> and the <strong>DPDP Act, 2023</strong>, the contact details for our Grievance Officer are:

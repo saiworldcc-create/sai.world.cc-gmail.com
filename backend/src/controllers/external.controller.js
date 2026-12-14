@@ -1,4 +1,6 @@
+const { istTime } = require('../utils/time');
 const Shipment = require('../models/Shipment');
+const { newAwb } = require('../utils/awb');
 
 // B2B Headless API: Create Shipment via API
 exports.createExternalShipment = async (req, res) => {
@@ -13,7 +15,7 @@ exports.createExternalShipment = async (req, res) => {
     }
 
     // Auto generate AWB
-    const awb = 'SAI' + Date.now().toString().slice(-6) + Math.floor(100 + Math.random() * 900);
+    const awb = await newAwb();
 
     const weightVal = parseFloat(weight) || 1.0;
     const weightStr = `${weightVal.toFixed(1)} kg`;
@@ -42,7 +44,7 @@ exports.createExternalShipment = async (req, res) => {
       history: [{
         status: 'Manifest Created (API Gateway)',
         location: originCity,
-        time: new Date().toLocaleString(),
+        time: istTime(),
         completed: true,
         active: true
       }]
@@ -54,7 +56,7 @@ exports.createExternalShipment = async (req, res) => {
       awb: newShipment.awb,
       eta: newShipment.eta,
       trackingUrl: `/tracking?awb=${newShipment.awb}`,
-      labelUrl: `/api/v1/pdf/awb/${newShipment.awb}`
+      note: 'Sai prints the shipping label when the parcel is collected.'
     });
 
   } catch (err) {

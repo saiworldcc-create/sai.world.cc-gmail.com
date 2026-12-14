@@ -1,142 +1,88 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
+import { SAI_SERVICES } from '../customer/serviceQuote';
+
+// Sai's GST number for invoices. Set VITE_SAI_GSTIN in the website's settings (Cloudflare Pages).
+const GSTIN = import.meta.env.VITE_SAI_GSTIN || '37BOPPS1122H1ZS'; // as shown in the website footer
+const SITE = 'https://saiexpresscourier.com';
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const PAY_LABEL = { cash: 'Cash', upi: 'UPI', later: 'To be paid' };
+
+/**
+ * Tax invoice / receipt for a counter booking.
+ * shipment = the data returned by POST /admin/shipments (awb, names, price {base, gst, total}, ...)
+ * The invoice number is fixed per parcel (from the AWB), so reprints match.
+ */
 export default function InvoiceGenerator({ shipment }) {
   const handlePrint = () => {
-    // Basic print setup - in a real app, you might use a library like react-to-print
-    // or open a new window with just the invoice HTML and call print()
-    const printWindow = window.open('', '_blank');
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Payment Receipt & Invoice - ${shipment.awb}</title>
-          <style>
-            body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; margin: 0; padding: 40px; }
-            .invoice-box { max-width: 800px; margin: auto; padding: 30px; border: 1px solid #eee; box-shadow: 0 0 10px rgba(0, 0, 0, 0.15); font-size: 16px; line-height: 24px; }
-            .invoice-box table { width: 100%; line-height: inherit; text-align: left; border-collapse: collapse; }
-            .invoice-box table td { padding: 5px; vertical-align: top; }
-            .invoice-box table tr.top table td { padding-bottom: 20px; }
-            .invoice-box table tr.top table td.title { font-size: 35px; line-height: 45px; color: #333; }
-            .invoice-box table tr.information table td { padding-bottom: 40px; }
-            .invoice-box table tr.heading td { background: #eee; border-bottom: 1px solid #ddd; font-weight: bold; }
-            .invoice-box table tr.details td { padding-bottom: 20px; }
-            .invoice-box table tr.item td { border-bottom: 1px solid #eee; }
-            .invoice-box table tr.item.last td { border-bottom: none; }
-            .invoice-box table tr.total td:nth-child(2) { border-top: 2px solid #eee; font-weight: bold; }
-            .barcode { font-family: 'Libre Barcode 39', monospace; font-size: 40px; margin-top: 10px; }
-            @media print { .invoice-box { box-shadow: none; border: none; } }
-          </style>
-          <!-- Using Google Fonts for Barcode simulation -->
-          <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
-        </head>
-        <body>
-          <div class="invoice-box">
-            <table>
-              <tr class="top">
-                <td colspan="2">
-                  <table>
-                    <tr>
-                      <td class="title" style="vertical-align: middle;">
-                        <img src="${window.location.origin}/assets/images/sai_logo_transparent.png" alt="SAI Logo" style="max-height: 80px; max-width: 200px;" /><br/>
-                        <span style="font-size: 14px; color: #777;">International Couriers & Cargo</span>
-                      </td>
-                      <td style="text-align: right; vertical-align: top;">
-                        <h2 style="margin: 0; color: #1E3446; text-transform: uppercase; font-size: 22px;">Payment Receipt</h2>
-                        Invoice #: INV-${Math.floor(Math.random() * 100000)}<br>
-                        Date: ${new Date(shipment.createdAt).toLocaleDateString()}<br>
-                        <strong>Tracking AWB: ${shipment.awb}</strong>
-                        <div style="display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 15px;">
-                          <div style="text-align: right;">
-                            <div class="barcode">*${shipment.awb}*</div>
-                          </div>
-                          <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(
-                            'SAI INTERNATIONAL COURIERS\n' +
-                            '========================\n' +
-                            'Tracking AWB: ' + shipment.awb + '\n' +
-                            'Date: ' + new Date(shipment.createdAt).toLocaleDateString() + '\n' +
-                            '------------------------\n' +
-                            'SENDER: ' + shipment.senderName + '\n' +
-                            'Phone: ' + (shipment.senderPhone || 'N/A') + '\n' +
-                            'From: ' + (shipment.originHub || 'Kadapa Hub') + '\n' +
-                            '------------------------\n' +
-                            'RECEIVER: ' + shipment.receiverName + '\n' +
-                            'Phone: ' + (shipment.receiverPhone || 'N/A') + '\n' +
-                            'To: ' + shipment.destination + '\n' +
-                            '------------------------\n' +
-                            'Weight: ' + (shipment.weight || 'N/A') + '\n' +
-                            'Price: ' + (shipment.price || 'N/A') + '\n' +
-                            'Payment: ' + (shipment.paymentMethod || 'Cash') + ' - ' + (shipment.paymentStatus || 'Paid') + '\n' +
-                            '========================\n' +
-                            'Track at: www.saicouriers.com/tracking'
-                          )}" alt="Tracking QR Code" style="border: 1px solid #eee; padding: 2px; border-radius: 4px;" />
-                        </div>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr class="information">
-                <td colspan="2">
-                  <table>
-                    <tr>
-                      <td>
-                        <strong>Shipper (Sender)</strong><br>
-                        ${shipment.senderName}<br>
-                        ${shipment.originHub}<br>
-                        Andhra Pradesh, India
-                      </td>
-                      <td style="text-align: right;">
-                        <strong>Consignee (Receiver)</strong><br>
-                        ${shipment.receiverName}<br>
-                        ${shipment.destination}<br>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr class="heading">
-                <td>Payment Summary</td>
-                <td style="text-align: right;">Amount</td>
-              </tr>
-              <tr class="item">
-                <td>Total Price Quoted</td>
-                <td style="text-align: right; font-weight: bold; font-size: 1.1rem; color: #1E3446;">${shipment.price}</td>
-              </tr>
-              <tr class="item">
-                <td>Payment Method</td>
-                <td style="text-align: right; color: #555;">${shipment.paymentMethod || 'Cash'}</td>
-              </tr>
-              <tr class="item last">
-                <td>Payment Status</td>
-                <td style="text-align: right; color: ${shipment.paymentStatus?.toLowerCase() === 'unpaid' ? '#E74C3C' : '#27AE60'}; font-weight: bold; text-transform: uppercase;">
-                  ${shipment.paymentStatus || 'PAID'}
-                </td>
-              </tr>
-            </table>
+    const s = shipment || {};
+    const date = s.createdAt ? new Date(s.createdAt) : new Date();
+    const invoiceNo = `SAI/${date.getFullYear()}/${s.awb}`;
+    const service = SAI_SERVICES[s.serviceBrand]?.name || 'Sai Courier Service';
+    const price = s.price || {};
+    const paid = s.paymentStatus === 'Paid';
+    // QR holds only the public tracking link (no names or phone numbers)
+    const qr = renderToStaticMarkup(<QRCodeSVG value={`${SITE}/tracking?awb=${s.awb}`} size={96} />);
 
-            ${shipment.images && shipment.images.length > 0 ? `
-              <div style="margin-top: 40px; page-break-inside: avoid;">
-                <h3 style="border-bottom: 2px solid #eee; padding-bottom: 8px; color: #1E3446; font-size: 16px;">Stock / Contents Visual Proof</h3>
-                <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-top: 15px;">
-                  ${shipment.images.map(img => `<img src="${img}" style="width: 160px; height: 160px; object-fit: cover; border: 1px solid #ccc; border-radius: 6px;" />`).join('')}
-                </div>
-              </div>
-            ` : ''}
-            
-            <div style="margin-top: 50px; font-size: 12px; color: #888; text-align: center;">
-              This is a computer generated commercial invoice. <br>
-              Track your shipment at www.saicouriers.com/tracking
-            </div>
-          </div>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tax Invoice ${esc(invoiceNo)}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; color: #1E293B; margin: 0; padding: 32px; }
+  .box { max-width: 780px; margin: auto; }
+  h1 { font-size: 20px; margin: 0; } .muted { color: #64748B; font-size: 13px; }
+  .row { display: flex; justify-content: space-between; gap: 24px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
+  th, td { padding: 8px; border-bottom: 1px solid #E2E8F0; text-align: left; vertical-align: top; }
+  th { background: #F1F5F9; } .r { text-align: right; } .total td { font-weight: bold; font-size: 16px; border-top: 2px solid #0F172A; }
+  .party { width: 50%; font-size: 14px; line-height: 1.5; }
+  .stamp { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: bold; }
+  @media print { body { padding: 0; } }
+</style></head>
+<body><div class="box">
+  <div class="row">
+    <div>
+      <img src="${window.location.origin}/assets/images/sai_logo_transparent.png" alt="Sai International" style="max-height:60px" /><br/>
+      <strong>Sai International Couriers &amp; Cargo</strong><br/>
+      <span class="muted">Kadapa, Andhra Pradesh, India · +91 90599 49365</span><br/>
+      <span class="muted">GSTIN: ${GSTIN ? esc(GSTIN) : 'not added yet'}</span>
+    </div>
+    <div class="r">
+      <h1>TAX INVOICE</h1>
+      <div>Invoice no: <strong>${esc(invoiceNo)}</strong></div>
+      <div>Date: ${esc(date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}</div>
+      <div>AWB: <strong>${esc(s.awb)}</strong></div>
+      <div style="margin-top:8px">${qr}</div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:24px">
+    <div class="party"><strong>Sender</strong><br/>${esc(s.senderName)}<br/>${esc(s.senderPhone)}<br/>${esc(s.senderAddress)}<br/><span class="muted">Booked at ${esc(s.branch)}</span></div>
+    <div class="party"><strong>Receiver</strong><br/>${esc(s.receiverName)}<br/>${esc(s.receiverPhone)}<br/>${esc(s.receiverAddress)}<br/>${esc(s.destination)}</div>
+  </div>
+
+  <table>
+    <tr><th>Description</th><th class="r">Amount</th></tr>
+    <tr><td>${esc(service)} — ${esc(s.items)}<br/><span class="muted">Weight ${esc(s.actualWeight)} kg · charged ${esc(s.chargeableWeight)} kg${s.customsValue ? ` · declared value ₹${esc(Number(s.customsValue).toLocaleString('en-IN'))}` : ''}</span></td><td class="r">${rupees(price.base)}</td></tr>
+    <tr><td>GST 18%</td><td class="r">${rupees(price.gst)}</td></tr>
+    <tr class="total"><td>Total</td><td class="r">${rupees(price.total)}</td></tr>
+  </table>
+
+  <p style="margin-top:16px">Payment: <strong>${esc(PAY_LABEL[s.paymentMethod] || s.paymentMethod)}</strong>
+    <span class="stamp" style="background:${paid ? '#DCFCE7' : '#FEE2E2'};color:${paid ? '#166534' : '#991B1B'}">${paid ? 'PAID' : 'NOT PAID YET'}</span></p>
+  <p class="muted" style="margin-top:32px;text-align:center">Computer-generated invoice. Track your parcel at ${SITE}/tracking</p>
+</div>
+<script>window.onload = function () { window.print(); };</script>
+</body></html>`);
+    w.document.close();
   };
 
   return (
-    <button onClick={handlePrint} className="btn btn-teal">
-      <i className="fa-solid fa-print"></i> Print Commercial Invoice
+    <button type="button" onClick={handlePrint} className="btn btn-teal">
+      <i className="fa-solid fa-print"></i> Print tax invoice
     </button>
   );
 }

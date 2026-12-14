@@ -102,8 +102,8 @@ export default function ContactPage() {
       });
       generateCaptcha();
     } catch (err) {
-      // Show success modal even if backend has a network hiccup
-      setSuccessModal({ ...formData });
+      // Never pretend it was sent: keep the details and offer WhatsApp instead
+      setError(`${err.message || 'Your message could not be sent.'} Your details are kept, so please try again, or tap "Send via WhatsApp".`);
     } finally {
       setLoading(false);
     }

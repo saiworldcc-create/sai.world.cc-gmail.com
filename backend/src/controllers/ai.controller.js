@@ -24,7 +24,7 @@ Key Information:
 - Booking: Users can book a free doorstep pickup online via the 'Book Pickup' page (/book-pickup).
 - Quotes: Users can use the 'Calculator' page (/calculator) to get instant rate estimates.
 - Support Phone: +91 90599 49365 (24/7 support).
-- Email: info@sai-couriers.com
+- Email: saiinternationalcouriers83@gmail.com
 
 Prohibited Items:
 Flammable liquids, explosives, live animals, unsealed perishables (if not vacuum packed by us), gold, cash.
@@ -60,7 +60,7 @@ function getLogisticsFallbackResponse(message) {
   }
 
   if (q.includes('contact') || q.includes('phone') || q.includes('call') || q.includes('helpline') || q.includes('number') || q.includes('email') || q.includes('support')) {
-    return "You can reach Sai International Couriers 24/7 at +91 90599 49365 or email us at info@sai-couriers.com. Our support supervisors are available around the clock to assist you.";
+    return "You can reach Sai International Couriers 24/7 at +91 90599 49365 or email us at saiinternationalcouriers83@gmail.com. Our support supervisors are available around the clock to assist you.";
   }
 
   return "Hello! I am Sai, your logistics assistant. I can assist you with tracking your parcel, shipping homemade NRI pickles and food parcels, checking international shipping rates, and booking free doorstep pickups in Andhra Pradesh and Telangana. How can I assist you today? You can also reach our 24/7 team directly at +91 90599 49365.";

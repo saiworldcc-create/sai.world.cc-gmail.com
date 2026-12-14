@@ -208,7 +208,7 @@ export default function TermsPage() {
               1.1. The Air Waybill (physical or electronically generated AWB reference number) constitutes a non-negotiable legal contract entered into between the Shipper and Sai International Couriers &amp; Cargo ("Sai Couriers").
             </p>
             <p className="oracle-clause-p">
-              1.2. This contract encompasses all affiliated regional branches (Kadapa, Hyderabad, Vijayawada, Visakhapatnam, Tirupati, Nellore, Chittoor, Badvel, Rayachoty, Rajampet, Rajahmundry, Guntur, Kurnool, Proddatur), ground transport dispatchers, air cargo handlers, overseas forwarding hubs, and partner carriers (including FedEx, DHL, UPS, Aramex, and commercial international scheduled airlines).
+              1.2. This contract encompasses all affiliated regional branches (Kadapa, Hyderabad, Vijayawada, Visakhapatnam, Tirupati, Nellore, Chittoor, Badvel, Rayachoty, Rajampet, Rajahmundry, Guntur, Kurnool, Proddatur), ground transport dispatchers, air cargo handlers, overseas forwarding hubs, and the partner carriers and scheduled airlines Sai International uses to carry parcels.
             </p>
           </article>
 

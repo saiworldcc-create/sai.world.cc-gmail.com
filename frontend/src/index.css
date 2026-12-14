@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css');
 @import './styles/admin.css';
+@import './styles/admin-sky.css';
 @import './styles/apple-mobile.css';
 
 /* ==========================================================================
@@ -3494,6 +3495,10 @@ video.page-hero-media {
   display: flex;
   flex-direction: column;
   gap: 2rem;
+}
+
+@media (max-width: 600px) {
+  .tracking-result-panel { padding: 1.1rem; gap: 1.5rem; }
 }
 
 .tracking-summary-header {
@@ -9195,4 +9200,16 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 1.5rem;
+}
+
+
+/* Navbar: one "Mobile App" link only.
+   On computers it is the button on the right; inside the phone menu it is the menu item. */
+@media (min-width: 993px) {
+  .site-nav-wrapper .nav-app-phone-only { display: none !important; }
+}
+/* Medium screens: the right-hand buttons don't all fit, so keep Track and Ship Now
+   (the price calculator and the app are still in the Ship menu) */
+@media (min-width: 993px) and (max-width: 1360px) {
+  .site-nav-wrapper .nav-actions .btn-quote-hide { display: none !important; }
 }

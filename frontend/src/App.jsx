@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import ReactGA from 'react-ga4';
+import { startAnalyticsIfAllowed } from './services/analytics';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import { UserProvider, useUser } from './context/UserContext';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -25,12 +26,12 @@ import TrackingFaqsPage from './pages/tracking/TrackingFaqsPage';
 import BookPickupPage from './pages/tools/BookPickupPage';
 import ContactPage from './pages/public/ContactPage';
 import HelpCenterPage from './pages/public/HelpCenterPage';
-import PortalPage from './pages/auth/PortalPage';
 import PayOnlinePage from './pages/payment/PayOnlinePage';
 import NotFoundPage from './pages/auth/NotFoundPage';
 import AdminLoginPage from './pages/admin/AdminLoginPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserLoginPage from './pages/user/UserLoginPage';
+import ResetPasswordPage from './pages/user/ResetPasswordPage';
 import UserDashboard from './pages/user/UserDashboard';
 import UserRFQ from './pages/user/UserRFQ';
 import AirFreightPage from './pages/services/AirFreightPage';
@@ -60,16 +61,26 @@ import VendorSupport from './pages/vendor/VendorSupport';
 import VendorRFQ from './pages/vendor/VendorRFQ';
 import VendorAPI from './pages/vendor/VendorAPI'; // Phase 14
 
+const PAGE_TITLES = {
+  '/about': 'About us', '/services': 'Services', '/air-freight': 'Air freight', '/sea-freight': 'Sea freight',
+  '/ecommerce-logistics': 'Online shop', '/express-courier': 'Express courier', '/food-shipping': 'Food & pickles shipping',
+  '/branches': 'Branches', '/customs-guide': 'Customs guide', '/prohibited-items': 'Prohibited items',
+  '/calculator': 'Price calculator', '/tracking': 'Track your parcel', '/advanced-tracking': 'Track your parcel',
+  '/tracking-faqs': 'Tracking help', '/book-pickup': 'Book a pickup', '/contact': 'Contact us', '/help-center': 'Help centre',
+  '/pay-online': 'Pay online', '/terms': 'Terms', '/privacy': 'Privacy policy', '/login': 'Log in',
+  '/reset-password': 'Reset password', '/dashboard': 'My account', '/customer/app': 'Sai app', '/customer': 'Sai app',
+};
+
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => { 
     window.scrollTo(0, 0); 
-    // Ensure correct title
-    if (pathname === '/') {
-      document.title = "Sai International Couriers & Cargo | Worldwide Air Cargo & NRI Logistics";
-    }
+    // A clear title for each page (shows in the browser tab and in Google results)
+    const base = 'Sai International Couriers & Cargo';
+    const page = PAGE_TITLES[pathname] || (pathname.startsWith('/admin') ? 'Admin' : pathname.startsWith('/delivery') ? 'Driver app' : '');
+    document.title = page ? `${page} | ${base}` : `${base} | Worldwide Courier & Air Cargo from Andhra Pradesh`;
     // Send pageview to Google Analytics
-    ReactGA.send({ hitType: "pageview", page: pathname, title: pathname });
+    if (ReactGA.isInitialized) ReactGA.send({ hitType: "pageview", page: pathname, title: pathname });
   }, [pathname]);
   return null;
 }
@@ -129,7 +140,7 @@ function AppLayout() {
           <Route path="/book-pickup" element={<BookPickupPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/help-center" element={<HelpCenterPage />} />
-          <Route path="/portal" element={<PortalPage />} />
+          <Route path="/portal" element={<Navigate to="/dashboard" replace />} />
           <Route path="/pay-online" element={<PayOnlinePage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/terms-and-conditions" element={<TermsPage />} />
@@ -138,6 +149,7 @@ function AppLayout() {
           
           {/* User Routes */}
           <Route path="/login" element={<UserLoginPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/dashboard" element={<ProtectedUserRoute><UserDashboard /></ProtectedUserRoute>} />
           <Route path="/dashboard/rfq" element={<ProtectedUserRoute><UserRFQ /></ProtectedUserRoute>} />
 
@@ -179,8 +191,8 @@ const queryClient = new QueryClient();
 
 export default function App() {
   useEffect(() => {
-    // Initialize Google Analytics with Measurement ID
-    ReactGA.initialize("G-45S420QM0D");
+    // Google Analytics only after the visitor pressed "Accept" on the cookie banner
+    startAnalyticsIfAllowed();
   }, []);
 
   return (

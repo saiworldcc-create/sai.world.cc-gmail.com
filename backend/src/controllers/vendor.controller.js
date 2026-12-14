@@ -221,6 +221,24 @@ exports.getVendorProducts = async (req, res) => {
   }
 };
 
+// Fields a seller may set on their own products. Never the shop (no moving products to another shop),
+// ratings/reviews (no fake stars) or the display order.
+const PRODUCT_FIELDS = ['name', 'price', 'originalPrice', 'image', 'tag', 'description', 'isActive', 'sku', 'stock',
+  'lowStockThreshold', 'moq', 'tieredPricing', 'weight', 'size'];
+const pickProductFields = (body) => {
+  const out = {};
+  PRODUCT_FIELDS.forEach(k => { if (body && body[k] !== undefined) out[k] = body[k]; });
+  return out;
+};
+
+// Seller's shop must be approved before selling or using the shipping API
+async function approvedShop(req, res) {
+  const shop = await EcomShop.findById(req.user.shopId);
+  if (!shop) { res.status(404).json({ success: false, message: 'Shop not found' }); return null; }
+  if (shop.kycStatus !== 'Approved') { res.status(403).json({ success: false, message: 'Your shop is waiting for approval by Sai.' }); return null; }
+  return shop;
+}
+
 exports.createVendorProduct = async (req, res) => {
   try {
     const shop = await EcomShop.findById(req.user.shopId);
@@ -230,7 +248,7 @@ exports.createVendorProduct = async (req, res) => {
         return res.status(403).json({ success: false, message: 'Shop is not approved yet' });
     }
 
-    const productData = { ...req.body, shop: shop._id, shopName: shop.name };
+    const productData = { ...pickProductFields(req.body), shop: shop._id, shopName: shop.name };
     const product = await EcomProduct.create(productData);
     res.status(201).json({ success: true, product });
   } catch (error) {
@@ -252,8 +270,11 @@ exports.bulkUploadVendorProducts = async (req, res) => {
       return res.status(400).json({ success: false, message: 'No products provided' });
     }
 
+    if (products.length > 1000) {
+      return res.status(400).json({ success: false, message: 'Please upload at most 1000 products at a time.' });
+    }
     const productsToInsert = products.map(p => ({
-      ...p,
+      ...pickProductFields(p),
       shop: shop._id,
       shopName: shop.name
     }));
@@ -269,7 +290,7 @@ exports.updateVendorProduct = async (req, res) => {
   try {
     const product = await EcomProduct.findOneAndUpdate(
       { _id: req.params.id, shop: req.user.shopId },
-      req.body,
+      { $set: pickProductFields(req.body) },
       { new: true, runValidators: true }
     );
     if (!product) return res.status(404).json({ success: false, message: 'Product not found or unauthorized' });
@@ -331,8 +352,9 @@ exports.updateVendorOrderStatus = async (req, res) => {
 
     // Logistics Sync: When vendor marks as packed, generate AWB and Fire Async Event
     if (status === 'Packed' && !order.awbNumber) {
-      const generateAWB = () => `SAI-B2B-${Math.floor(100000 + Math.random() * 900000)}`;
-      order.awbNumber = generateAWB();
+      order.awbNumber = await require('../utils/awb').newAwb();
+      // Escrow is released on delivery by AWB, so tag the seller's pending credit with it
+      await LedgerTransaction.updateMany({ purchaseOrder: order._id, status: 'Pending' }, { $set: { referenceId: order.awbNumber } });
       
       // Fire Async Event to the Message Queue (Logistics Worker will handle it)
       eventBus.emit('ORDER_PACKED', order);
@@ -460,48 +482,55 @@ exports.createVendorTicket = async (req, res) => {
 
 exports.placeB2BOrder = async (req, res) => {
   try {
-    const { shopId, items, shippingAddress, financials, buyerNotes } = req.body;
-    
-    const vendor = await EcomShop.findById(shopId);
-    if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
-    
-    const platformFeePercentage = vendor.commissionRate || 10;
-    
-    const grossTotal = financials.total;
-    const platformFee = (grossTotal * platformFeePercentage) / 100;
-    const vendorEarnings = grossTotal - platformFee;
+    const { shopId, items, shippingAddress, buyerNotes } = req.body || {};
+    const shop = await EcomShop.findById(shopId);
+    if (!shop) return res.status(404).json({ success: false, message: 'Seller not found' });
+    if (shop.kycStatus !== 'Approved') return res.status(403).json({ success: false, message: 'This seller is not approved yet.' });
+    if (!Array.isArray(items) || !items.length || items.length > 100) return res.status(400).json({ success: false, message: 'Add between 1 and 100 items.' });
+
+    // Prices come from the seller's own product list (with bulk prices), never from the browser
+    const products = await EcomProduct.find({ _id: { $in: items.map(i => i && (i.productId || i.product)) }, shop: shop._id, isActive: { $ne: false } }).lean();
+    const byId = new Map(products.map(p => [String(p._id), p]));
+    const lines = [];
+    for (const it of items) {
+      const p = byId.get(String(it && (it.productId || it.product)));
+      const quantity = Math.floor(Number(it && it.quantity));
+      if (!p) return res.status(400).json({ success: false, message: 'One of the products is not available from this seller.' });
+      if (!(quantity >= Math.max(1, p.moq || 1) && quantity <= 100000)) {
+        return res.status(400).json({ success: false, message: `${p.name}: minimum order is ${p.moq || 1}.` });
+      }
+      const tier = (p.tieredPricing || []).filter(t => quantity >= t.minQuantity).sort((x, y) => y.minQuantity - x.minQuantity)[0];
+      const unitPrice = tier ? tier.price : p.price;
+      lines.push({ product: p._id, name: p.name, sku: p.sku, quantity, unitPrice, totalPrice: Math.round(unitPrice * quantity * 100) / 100 });
+    }
+    const subTotal = Math.round(lines.reduce((t, l) => t + l.totalPrice, 0) * 100) / 100;
+    const feePct = Number.isFinite(shop.commissionRate) ? shop.commissionRate : 10;
+    const platformFee = Math.round(subTotal * feePct) / 100;
+    const vendorEarnings = Math.round((subTotal - platformFee) * 100) / 100;
+    const str = (v, max = 200) => String(v || '').trim().slice(0, max);
+    const sa = shippingAddress || {};
 
     const order = await PurchaseOrder.create({
-      shop: shopId,
-      buyer: req.user._id, // Assume buyer is logged in
-      items,
-      shippingAddress,
-      financials: {
-        subtotal: financials.subtotal,
-        shippingCost: financials.shippingCost,
-        tax: financials.tax,
-        total: grossTotal,
-        platformFee,
-        vendorEarnings
-      },
-      buyerNotes,
-      status: 'Pending Approval'
+      poNumber: `PO-${Date.now().toString(36).toUpperCase()}-${require('crypto').randomInt(1000, 10000)}`,
+      shop: shop._id,
+      buyer: req.user._id,
+      items: lines,
+      shippingAddress: { name: str(sa.name), address: str(sa.address, 500), city: str(sa.city), state: str(sa.state), country: str(sa.country), zipCode: str(sa.zipCode, 20), phone: str(sa.phone, 30) },
+      financials: { subTotal, shippingCost: 0, taxAmount: 0, platformFee, vendorEarnings, grandTotal: subTotal },
+      buyerNotes: str(buyerNotes, 1000),
+      status: 'Pending Approval',
     });
 
-    // Escrow transaction for the vendor
+    // Seller's money is held until delivery (released when the parcel's AWB is delivered)
     await LedgerTransaction.create({
-      shop: shopId,
-      order: order._id,
-      type: 'Credit',
-      amount: vendorEarnings,
-      currency: 'INR',
-      status: 'Pending',
-      description: `B2B Order #${order._id} (Gross: ₹${grossTotal}, Fee: ₹${platformFee})`
+      shop: shop._id, purchaseOrder: order._id, type: 'Credit', amount: vendorEarnings, currency: 'INR', status: 'Pending',
+      description: `B2B order ${order.poNumber} (₹${subTotal}, Sai fee ₹${platformFee})`,
     });
 
-    res.status(201).json({ success: true, order, message: 'B2B PO placed successfully.' });
+    res.status(201).json({ success: true, order, message: 'Purchase order placed.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('B2B order error:', error);
+    res.status(500).json({ success: false, message: 'Could not place the order. Please try again.' });
   }
 };
 
@@ -512,7 +541,9 @@ exports.placeB2BOrder = async (req, res) => {
 exports.getVendorApiKeys = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('apiKeys');
-    return res.json({ success: true, apiKeys: user?.apiKeys || [] });
+    // Never send keys back: only the name, a short preview and the date
+    const list = (user?.apiKeys || []).map(k => ({ _id: k._id, name: k.name, createdAt: k.createdAt, preview: k.preview || (k.key ? `${k.key.slice(0, 9)}…${k.key.slice(-4)}` : '') }));
+    return res.json({ success: true, apiKeys: list });
   } catch (err) {
     console.error('Fetch vendor API keys error:', err);
     return res.status(500).json({ success: false, message: 'Failed to fetch API keys' });
@@ -525,20 +556,25 @@ exports.createVendorApiKey = async (req, res) => {
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Key name is required' });
     }
+    if (!(await approvedShop(req, res))) return;
     const crypto = require('crypto');
     const newKey = 'sai_live_' + crypto.randomBytes(18).toString('hex');
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ success: false, message: 'Vendor not found' });
 
     user.apiKeys = user.apiKeys || [];
-    const newKeyObj = {
-      key: newKey,
-      name: name.trim(),
+    if (user.apiKeys.length >= 10) return res.status(400).json({ success: false, message: 'You can have at most 10 keys. Revoke an old one first.' });
+    const stored = {
+      keyHash: crypto.createHash('sha256').update(newKey).digest('hex'),
+      preview: `${newKey.slice(0, 9)}…${newKey.slice(-4)}`,
+      name: name.trim().slice(0, 60),
       createdAt: new Date(),
     };
-    user.apiKeys.unshift(newKeyObj);
+    user.apiKeys.unshift(stored);
     await user.save();
-
+    const saved = user.apiKeys[0];
+    // The full key is shown this one time only
+    const newKeyObj = { _id: saved._id, key: newKey, name: stored.name, preview: stored.preview, createdAt: stored.createdAt };
     return res.status(201).json({ success: true, message: 'API key generated successfully', apiKey: newKeyObj });
   } catch (err) {
     console.error('Create vendor API key error:', err);
@@ -552,7 +588,7 @@ exports.deleteVendorApiKey = async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ success: false, message: 'Vendor not found' });
 
-    user.apiKeys = (user.apiKeys || []).filter(k => k._id?.toString() !== keyId && k.key !== keyId);
+    user.apiKeys = (user.apiKeys || []).filter(k => k._id?.toString() !== keyId);
     await user.save();
 
     return res.json({ success: true, message: 'API key revoked successfully' });

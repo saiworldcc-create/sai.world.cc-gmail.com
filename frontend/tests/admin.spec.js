@@ -9,8 +9,8 @@ test.describe('Admin Authentication Flow', () => {
     await expect(page).toHaveTitle(/Sai International/);
     
     // Fill in credentials
-    await page.fill('input[type="email"]', 'sai.world.cc@gmail.com');
-    await page.fill('input[type="password"]', 'SaiAdmin@2026');
+    await page.fill('input[type="email"]', process.env.E2E_ADMIN_EMAIL || '');
+    await page.fill('input[type="password"]', process.env.E2E_ADMIN_PASSWORD || '');
     
     // Click submit
     await page.click('button[type="submit"]');
@@ -26,7 +26,7 @@ test.describe('Admin Authentication Flow', () => {
   test('should show error with invalid credentials', async ({ page }) => {
     await page.goto('http://localhost:5173/admin/login');
     
-    await page.fill('input[type="email"]', 'sai.world.cc@gmail.com');
+    await page.fill('input[type="email"]', process.env.E2E_ADMIN_EMAIL || '');
     await page.fill('input[type="password"]', 'WrongPassword123');
     
     await page.click('button[type="submit"]');

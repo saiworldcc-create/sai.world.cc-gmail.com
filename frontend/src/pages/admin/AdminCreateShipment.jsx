@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { createMockShipment, calculateRates, getCountries } from '../../services/api';
-import { getShipments } from '../../services/db';
+import { createMockShipment, calculateRates, calculateDomesticRates, getCountries, lookupCustomerPhone } from '../../services/api';
 import InvoiceGenerator from './InvoiceGenerator';
 
 const SearchableSelect = ({ options, value, onChange, placeholder }) => {
@@ -28,21 +27,21 @@ const SearchableSelect = ({ options, value, onChange, placeholder }) => {
         className="admin-field-input"
         style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingLeft: '2.5rem', background: '#fff', minHeight: '42px' }}
       >
-        <span style={{ color: value ? '#1E3446' : '#7091A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value || placeholder}</span>
-        <i className={`fa-solid fa-chevron-${isOpen ? 'up' : 'down'}`} style={{ fontSize: '0.8rem', color: '#7091A8' }}></i>
+        <span style={{ color: value ? '#0F172A' : '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value || placeholder}</span>
+        <i className={`fa-solid fa-chevron-${isOpen ? 'up' : 'down'}`} style={{ fontSize: '0.8rem', color: '#64748B' }}></i>
       </div>
       {isOpen && (
-        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: '#fff', border: '1px solid #E3EDF3', borderRadius: '8px', marginTop: '4px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', maxHeight: '250px', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ padding: '8px', borderBottom: '1px solid #E3EDF3' }}>
+        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: '#fff', border: '1px solid #E2E8F0', borderRadius: '8px', marginTop: '4px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', maxHeight: '250px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '8px', borderBottom: '1px solid #E2E8F0' }}>
             <div style={{ position: 'relative' }}>
-              <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', fontSize: '0.8rem' }}></i>
+              <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748B', fontSize: '0.8rem' }}></i>
               <input 
                 type="text" 
                 autoFocus
                 placeholder="Search..." 
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px 8px 30px', border: '1px solid #E3EDF3', borderRadius: '4px', outline: 'none', fontSize: '0.9rem' }}
+                style={{ width: '100%', padding: '8px 10px 8px 30px', border: '1px solid #E2E8F0', borderRadius: '4px', outline: 'none', fontSize: '0.9rem' }}
               />
             </div>
           </div>
@@ -55,14 +54,14 @@ const SearchableSelect = ({ options, value, onChange, placeholder }) => {
                   setIsOpen(false);
                   setSearch('');
                 }}
-                style={{ padding: '10px 12px', cursor: 'pointer', background: value === opt ? '#F4F8FA' : 'transparent', color: '#1E3446', fontSize: '0.95rem' }}
-                onMouseEnter={(e) => e.target.style.background = '#F4F8FA'}
-                onMouseLeave={(e) => e.target.style.background = value === opt ? '#F4F8FA' : 'transparent'}
+                style={{ padding: '10px 12px', cursor: 'pointer', background: value === opt ? '#F8FAFC' : 'transparent', color: '#0F172A', fontSize: '0.95rem' }}
+                onMouseEnter={(e) => e.target.style.background = '#F8FAFC'}
+                onMouseLeave={(e) => e.target.style.background = value === opt ? '#F8FAFC' : 'transparent'}
               >
                 {opt}
               </div>
             ))}
-            {filtered.length === 0 && <div style={{ padding: '10px 12px', color: '#7091A8', fontSize: '0.9rem', textAlign: 'center' }}>No results found</div>}
+            {filtered.length === 0 && <div style={{ padding: '10px 12px', color: '#64748B', fontSize: '0.9rem', textAlign: 'center' }}>No results found</div>}
           </div>
         </div>
       )}
@@ -71,19 +70,22 @@ const SearchableSelect = ({ options, value, onChange, placeholder }) => {
 };
 
 export default function AdminCreateShipment() {
-  const [formData, setFormData] = useState({
-    senderName: '', senderEmail: '', senderPhone: '', senderAddress: '',
-    receiverName: '', receiverEmail: '', receiverPhone: '', receiverAddress: '', destination: '',
-    originHub: 'Kadapa Hub (Main)',
+  const EMPTY_FORM = {
+    senderName: '', senderEmail: '', senderPhone: '', senderAddress: '', senderPin: '',
+    receiverName: '', receiverEmail: '', receiverPhone: '', receiverAddress: '', receiverPin: '', destination: '',
+    originHub: 'Kadapa Head Office',
     weight: '', length: '', width: '', height: '',
-    carrier: 'SAI Express',
+    serviceBrand: 'Sai Exp',
     items: '',
-    price: '',
     images: [],
     customsValue: '', shipmentType: 'Non-Document (Parcel)', customShipmentType: '',
-    kycFiles: [], paymentMethod: 'Cash', paymentStatus: 'Paid',
+    kycFiles: [], paymentMethod: 'cash',
     upiId: 'saicouriers@ybl'
-  });
+  };
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  // Price from the server (incl. GST); the form can't type its own price
+  const [quote, setQuote] = useState({ state: 'idle', total: 0, gst: 0, base: 0, message: '' });
+  const [submitError, setSubmitError] = useState('');
   
   const [loading, setLoading] = useState(false);
   const [createdShipment, setCreatedShipment] = useState(null);
@@ -102,54 +104,36 @@ export default function AdminCreateShipment() {
       .catch(err => console.error('Failed to load countries', err));
 
     const fetchAutoRate = async () => {
-      const numericWeight = parseFloat(formData.weight.replace(/[^0-9.]/g, ''));
-      if (!formData.destination || isNaN(numericWeight) || numericWeight <= 0) return;
-
-      const parts = formData.destination.split(',');
-      const country = parts[parts.length - 1].trim();
-      
+      const numericWeight = parseFloat(String(formData.weight).replace(/[^0-9.]/g, ''));
+      const country = formData.destination.trim();
+      if (!country || !(numericWeight > 0)) { setQuote({ state: 'idle', total: 0, gst: 0, base: 0, message: '' }); return; }
+      const isIndia = /^india$/i.test(country);
+      if (isIndia && !(/^[1-9]\d{5}$/.test(formData.senderPin) && /^[1-9]\d{5}$/.test(formData.receiverPin))) {
+        setQuote({ state: 'error', total: 0, gst: 0, base: 0, message: 'Enter both PIN codes for a price within India.' });
+        return;
+      }
+      setQuote(q => ({ ...q, state: 'loading' }));
       try {
-        const res = await calculateRates({
-          country,
-          actualWeight: numericWeight,
-          length: formData.length || 0,
-          width: formData.width || 0,
-          height: formData.height || 0
-        });
-        
-        if (res && res.options) {
-          let targetBrand = 'Sai Self';
-          if (formData.carrier === 'DHL Express') targetBrand = 'Sai Exp';
-          else if (formData.carrier === 'UPS Saver' || formData.carrier === 'FedEx Priority') targetBrand = 'Sai Priority';
-          
-          const option = res.options.find(o => o.brand === targetBrand);
-          if (option) {
-            setFormData(prev => ({
-              ...prev,
-              price: `₹${option.totalCost.toLocaleString('en-IN')}`
-            }));
-          } else {
-            setFormData(prev => ({ ...prev, price: 'Unavailable Service' }));
-          }
+        const dims = { actualWeight: numericWeight, length: Number(formData.length) || 0, width: Number(formData.width) || 0, height: Number(formData.height) || 0 };
+        const res = isIndia
+          ? await calculateDomesticRates({ ...dims, fromPin: formData.senderPin, toPin: formData.receiverPin })
+          : await calculateRates({ ...dims, country });
+        const option = (res?.options || []).find(o => o.brand === formData.serviceBrand);
+        if (option) {
+          const gst = option.gst ?? Math.round(option.totalCost * 0.18);
+          setQuote({ state: 'ok', base: option.totalCost, gst, total: option.totalWithGst ?? option.totalCost + gst, message: '' });
+        } else {
+          setQuote({ state: 'error', total: 0, gst: 0, base: 0, message: 'This service has no price for this destination. Choose another service.' });
         }
       } catch (err) {
-        // Clear price if country not found or API fails
-        setFormData(prev => ({ ...prev, price: 'Unavailable Service' }));
+        setQuote({ state: 'error', total: 0, gst: 0, base: 0, message: err.message || 'No price available for this destination.' });
       }
     };
 
     const timeout = setTimeout(fetchAutoRate, 800);
     return () => clearTimeout(timeout);
-  }, [formData.weight, formData.length, formData.width, formData.height, formData.destination, formData.carrier]);
+  }, [formData.weight, formData.length, formData.width, formData.height, formData.destination, formData.serviceBrand, formData.senderPin, formData.receiverPin]);
   
-  // Generate a random AWB number
-  const generateAwb = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = '';
-    for (let i = 0; i < 7; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
-    return `SAI-IN-${result}`;
-  };
-
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleImageUpload = (e) => {
@@ -195,55 +179,57 @@ export default function AdminCreateShipment() {
     });
   };
 
-  const handleSenderPhoneBlur = (e) => {
+  // Fill details from this customer's earlier bookings (real data from the server)
+  const handleSenderPhoneBlur = async (e) => {
     const phone = e.target.value.trim();
-    if (phone.length >= 10) {
-      const shipments = getShipments();
-      // Find most recent shipment with this sender phone
-      const pastShipment = shipments.reverse().find(s => s.senderPhone === phone);
-      if (pastShipment) {
-        setFormData(prev => ({
-          ...prev,
-          senderName: prev.senderName || pastShipment.senderName,
-          senderAddress: prev.senderAddress || pastShipment.senderAddress,
-        }));
-      }
-    }
+    if (phone.replace(/\D/g, '').length < 10) return;
+    try {
+      const res = await lookupCustomerPhone(phone);
+      const past = res?.data?.sender;
+      if (past) setFormData(prev => ({
+        ...prev,
+        senderName: prev.senderName || past.senderName || '',
+        senderAddress: prev.senderAddress || past.senderAddress || '',
+        senderEmail: prev.senderEmail || past.senderEmail || '',
+        senderPin: prev.senderPin || past.senderPin || '',
+      }));
+    } catch { /* lookup is only a help */ }
   };
 
-  const handleReceiverPhoneBlur = (e) => {
+  const handleReceiverPhoneBlur = async (e) => {
     const phone = e.target.value.trim();
-    if (phone.length >= 10) {
-      const shipments = getShipments();
-      const pastShipment = shipments.reverse().find(s => s.receiverPhone === phone);
-      if (pastShipment) {
-        setFormData(prev => ({
-          ...prev,
-          receiverName: prev.receiverName || pastShipment.receiverName,
-          receiverAddress: prev.receiverAddress || pastShipment.receiverAddress,
-          destination: prev.destination || pastShipment.destination,
-        }));
-      }
-    }
+    if (phone.replace(/\D/g, '').length < 10) return;
+    try {
+      const res = await lookupCustomerPhone(phone);
+      const past = res?.data?.receiver;
+      if (past) setFormData(prev => ({
+        ...prev,
+        receiverName: prev.receiverName || past.receiverName || '',
+        receiverAddress: prev.receiverAddress || past.receiverAddress || '',
+        receiverEmail: prev.receiverEmail || past.receiverEmail || '',
+        receiverPin: prev.receiverPin || past.receiverPin || '',
+        destination: prev.destination || past.destCountry || '',
+      }));
+    } catch { /* lookup is only a help */ }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return; // no double booking from a double click
+    setSubmitError('');
+    if (quote.state !== 'ok') {
+      setSubmitError(quote.message || 'Wait for the price to appear before creating the shipment.');
+      return;
+    }
     setLoading(true);
     try {
-      const finalShipmentType = formData.shipmentType === 'Other (Custom)' 
+      const finalShipmentType = formData.shipmentType === 'Other (Custom)'
         ? formData.customShipmentType || 'Custom Parcel'
         : formData.shipmentType;
-
-      const payload = {
-        ...formData,
-        shipmentType: finalShipmentType,
-        awb: generateAwb(),
-      };
-      const res = await createMockShipment(payload);
+      const res = await createMockShipment({ ...formData, shipmentType: finalShipmentType });
       setCreatedShipment(res.data);
     } catch (err) {
-      alert('Failed to create shipment.');
+      setSubmitError(err.message || 'Failed to create shipment.');
     } finally {
       setLoading(false);
     }
@@ -251,16 +237,10 @@ export default function AdminCreateShipment() {
 
   const resetForm = () => {
     setCreatedShipment(null);
-    setFormData({
-      senderName: '', senderEmail: '', senderPhone: '', senderAddress: '',
-      receiverName: '', receiverEmail: '', receiverPhone: '', receiverAddress: '', destination: '',
-      originHub: 'Kadapa Hub (Main)', weight: '', length: '', width: '', height: '',
-      carrier: 'SAI Express', items: '', price: '', images: [],
-      customsValue: '', shipmentType: 'Non-Document (Parcel)', customShipmentType: '',
-      kycFiles: [], paymentMethod: 'Cash', paymentStatus: 'Paid',
-      upiId: 'saicouriers@ybl'
-    });
+    setSubmitError('');
+    setFormData(EMPTY_FORM);
   };
+
 
   const handleDownloadQR = () => {
     const svg = document.getElementById("customer-qr-svg");
@@ -286,7 +266,7 @@ export default function AdminCreateShipment() {
       ctx.drawImage(img, padding, padding);
       
       // Draw AWB Text
-      ctx.fillStyle = "#1E3446";
+      ctx.fillStyle = "#0F172A";
       ctx.font = "bold 20px monospace";
       ctx.textAlign = "center";
       ctx.fillText(createdShipment?.awb || 'UNKNOWN', canvas.width / 2, canvas.height - padding);
@@ -305,16 +285,16 @@ export default function AdminCreateShipment() {
     <div className="admin-panel-content" style={{ display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: '1000px' }}>
         {createdShipment ? (
-          <div style={{ background: '#FFFFFF', padding: '3rem', borderRadius: '16px', border: '1px solid #DDEFF7', boxShadow: '0 8px 30px rgba(32, 54, 72, 0.08)', textAlign: 'center' }}>
-            <div style={{ width: '80px', height: '80px', background: '#E6F4F1', color: '#3C9290', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', margin: '0 auto 1.5rem auto' }}>
+          <div style={{ background: '#FFFFFF', padding: '3rem', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 8px 30px rgba(15, 23, 42, 0.08)', textAlign: 'center' }}>
+            <div style={{ width: '80px', height: '80px', background: '#EFF6FF', color: '#1D4ED8', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', margin: '0 auto 1.5rem auto' }}>
               <i className="fa-solid fa-check"></i>
             </div>
-            <h2 style={{ color: '#1E3446', marginBottom: '1rem', fontSize: '1.8rem' }}>Shipment Created Successfully!</h2>
-            <div style={{ background: '#F8FBFC', border: '1px dashed #B8D5E5', padding: '1.5rem', borderRadius: '12px', display: 'inline-block', marginBottom: '2rem' }}>
-              <span style={{ display: 'block', fontSize: '0.9rem', color: '#7091A8', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '0.5rem', fontWeight: 700 }}>Tracking Number (AWB)</span>
-              <strong style={{ color: '#1E3446', fontSize: '1.5rem', letterSpacing: '2px', fontFamily: 'monospace' }}>{createdShipment.awb}</strong>
+            <h2 style={{ color: '#0F172A', marginBottom: '1rem', fontSize: '1.8rem' }}>Shipment Created Successfully!</h2>
+            <div style={{ background: '#F8FAFC', border: '1px dashed #CBD5E1', padding: '1.5rem', borderRadius: '12px', display: 'inline-block', marginBottom: '2rem' }}>
+              <span style={{ display: 'block', fontSize: '0.9rem', color: '#64748B', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '0.5rem', fontWeight: 700 }}>Tracking Number (AWB)</span>
+              <strong style={{ color: '#0F172A', fontSize: '1.5rem', letterSpacing: '2px', fontFamily: 'monospace' }}>{createdShipment.awb}</strong>
             </div>
-            <p style={{ color: '#4A6B82', marginBottom: '2.5rem', fontSize: '1.1rem' }}>This shipment is now live in the database and can be tracked by the customer immediately.</p>
+            <p style={{ color: '#475569', marginBottom: '2.5rem', fontSize: '1.1rem' }}>This shipment is now live in the database and can be tracked by the customer immediately.</p>
             
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button type="button" onClick={() => setShowQrGenerator(true)} className="admin-btn admin-btn-outline" style={{ padding: '0.8rem 1.5rem', fontSize: '1rem', borderColor: 'var(--accent-teal)', color: 'var(--accent-teal)' }}>
@@ -327,8 +307,8 @@ export default function AdminCreateShipment() {
             </div>
           </div>
         ) : (
-          <div style={{ background: '#FFFFFF', padding: '3rem', borderRadius: '16px', boxShadow: '0 8px 30px rgba(32, 54, 72, 0.08)', border: '1px solid #E3EDF3' }}>
-            <h2 style={{ margin: '0 0 2rem 0', color: '#1E3446', fontSize: '1.8rem', display: 'flex', alignItems: 'center', gap: '0.75rem', borderBottom: '2px solid #F4F7F9', paddingBottom: '1rem' }}>
+          <div style={{ background: '#FFFFFF', padding: '3rem', borderRadius: '16px', boxShadow: '0 8px 30px rgba(15, 23, 42, 0.08)', border: '1px solid #E2E8F0' }}>
+            <h2 style={{ margin: '0 0 2rem 0', color: '#0F172A', fontSize: '1.8rem', display: 'flex', alignItems: 'center', gap: '0.75rem', borderBottom: '2px solid #F8FAFC', paddingBottom: '1rem' }}>
               <i className="fa-solid fa-box-open" style={{ color: 'var(--accent-teal)' }}></i> Create New Shipment
             </h2>
             
@@ -336,53 +316,57 @@ export default function AdminCreateShipment() {
               
               {/* Customer Details Section */}
               <div>
-                <h4 style={{ color: '#4A6B82', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h4 style={{ color: '#475569', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <i className="fa-solid fa-users"></i> Sender Details
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                   <div className="admin-field">
                     <label className="admin-field-label">Sender Full Name</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-regular fa-user" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-regular fa-user" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="text" name="senderName" className="admin-field-input" value={formData.senderName} onChange={handleChange} required placeholder="e.g. John Doe" style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
                   <div className="admin-field">
                     <label className="admin-field-label">Sender Phone</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-phone" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-phone" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="tel" pattern="[\+]?[0-9\s\-]{10,15}" title="Enter a valid phone number (10-15 digits)" name="senderPhone" className="admin-field-input" value={formData.senderPhone} onChange={handleChange} onBlur={handleSenderPhoneBlur} required placeholder="e.g. +91 9876543210" style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                   <div className="admin-field">
-                    <label className="admin-field-label">Sender Email <span style={{ color: '#7091A8', fontWeight: 'normal' }}>(Optional)</span></label>
+                    <label className="admin-field-label">Sender Email <span style={{ color: '#64748B', fontWeight: 'normal' }}>(Optional)</span></label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-envelope" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-envelope" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="email" name="senderEmail" className="admin-field-input" value={formData.senderEmail} onChange={handleChange} placeholder="e.g. sender@example.com" style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
                   <div className="admin-field">
                     <label className="admin-field-label">Sender Full Address</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-map-location-dot" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-map-location-dot" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="text" minLength="10" name="senderAddress" className="admin-field-input" value={formData.senderAddress} onChange={handleChange} required placeholder="e.g. 12-34, Main Road, Kadapa, AP" style={{ paddingLeft: '2.5rem' }} />
                     </div>
+                  </div>
+                  <div className="admin-field">
+                    <label className="admin-field-label">Sender PIN code{/^india$/i.test(formData.destination.trim()) ? ' *' : ''}</label>
+                    <input type="text" inputMode="numeric" maxLength={6} name="senderPin" className="admin-field-input" value={formData.senderPin} onChange={e => setFormData(f => ({ ...f, senderPin: e.target.value.replace(/\D/g, '') }))} placeholder="e.g. 516001" />
                   </div>
                 </div>
                 
                 <div className="admin-field" style={{ marginBottom: '2.5rem' }}>
-                  <label className="admin-field-label">Sender KYC / ID Proof <span style={{ color: '#7091A8', fontWeight: 'normal' }}>(Aadhar, PAN, or Passport)</span></label>
+                  <label className="admin-field-label">Sender KYC / ID Proof <span style={{ color: '#64748B', fontWeight: 'normal' }}>(Aadhar, PAN, or Passport)</span></label>
                   <input type="file" multiple accept="image/*,application/pdf" onChange={handleKycUpload} className="admin-field-input" style={{ padding: '0.5rem' }} />
                   {formData.kycFiles && formData.kycFiles.length > 0 && (
                     <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', flexWrap: 'wrap' }}>
                       {formData.kycFiles.map((file, idx) => (
-                        <div key={idx} style={{ position: 'relative', width: '90px', height: '90px', borderRadius: '8px', overflow: 'hidden', border: '2px solid #E3EDF3', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
+                        <div key={idx} style={{ position: 'relative', width: '90px', height: '90px', borderRadius: '8px', overflow: 'hidden', border: '2px solid #E2E8F0', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
                           {file.startsWith('data:image') ? (
                             <img src={file} alt={`KYC ${idx}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
-                            <div style={{ width: '100%', height: '100%', background: '#F8FBFC', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3C9290' }}><i className="fa-solid fa-file-pdf fa-2x"></i></div>
+                            <div style={{ width: '100%', height: '100%', background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#1D4ED8' }}><i className="fa-solid fa-file-pdf fa-2x"></i></div>
                           )}
                           <button 
                             type="button"
@@ -402,37 +386,37 @@ export default function AdminCreateShipment() {
                   )}
                 </div>
 
-                <h4 style={{ color: '#4A6B82', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h4 style={{ color: '#475569', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <i className="fa-solid fa-user-check"></i> Receiver Details
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                   <div className="admin-field">
                     <label className="admin-field-label">Receiver Full Name</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-regular fa-user" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-regular fa-user" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="text" name="receiverName" className="admin-field-input" value={formData.receiverName} onChange={handleChange} required placeholder="e.g. Jane Smith" style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
                   <div className="admin-field">
                     <label className="admin-field-label">Receiver Phone</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-phone" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-phone" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="tel" pattern="[\+]?[0-9\s\-]{10,15}" title="Enter a valid phone number (10-15 digits)" name="receiverPhone" className="admin-field-input" value={formData.receiverPhone} onChange={handleChange} onBlur={handleReceiverPhoneBlur} required placeholder="e.g. +44 20 7123 4567" style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                   <div className="admin-field">
-                    <label className="admin-field-label">Receiver Email <span style={{ color: '#7091A8', fontWeight: 'normal' }}>(Optional)</span></label>
+                    <label className="admin-field-label">Receiver Email <span style={{ color: '#64748B', fontWeight: 'normal' }}>(Optional)</span></label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-envelope" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-envelope" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="email" name="receiverEmail" className="admin-field-input" value={formData.receiverEmail} onChange={handleChange} placeholder="e.g. receiver@example.com" style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
                   <div className="admin-field">
                     <label className="admin-field-label">Destination Country</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-earth-americas" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
+                      <i className="fa-solid fa-earth-americas" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', zIndex: 1 }}></i>
                       <SearchableSelect 
                         options={countries}
                         value={formData.destination}
@@ -445,15 +429,21 @@ export default function AdminCreateShipment() {
                 <div className="admin-field" style={{ marginBottom: '1.5rem' }}>
                   <label className="admin-field-label">Receiver Full Address</label>
                   <div style={{ position: 'relative' }}>
-                    <i className="fa-solid fa-location-dot" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                    <i className="fa-solid fa-location-dot" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                     <input type="text" minLength="10" name="receiverAddress" className="admin-field-input" value={formData.receiverAddress} onChange={handleChange} required placeholder="e.g. 10 Downing St, Westminster" style={{ paddingLeft: '2.5rem' }} />
                   </div>
                 </div>
+                {/^india$/i.test(formData.destination.trim()) && (
+                  <div className="admin-field" style={{ marginBottom: '1.5rem' }}>
+                    <label className="admin-field-label">Delivery PIN code *</label>
+                    <input type="text" inputMode="numeric" maxLength={6} name="receiverPin" className="admin-field-input" value={formData.receiverPin} onChange={e => setFormData(f => ({ ...f, receiverPin: e.target.value.replace(/\D/g, '') }))} placeholder="e.g. 600001" />
+                  </div>
+                )}
               </div>
 
               {/* Shipment Details Section */}
               <div>
-                <h4 style={{ color: '#4A6B82', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h4 style={{ color: '#475569', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <i className="fa-solid fa-box-open"></i> Package Dimensions & Details
                 </h4>
                 
@@ -461,7 +451,7 @@ export default function AdminCreateShipment() {
                   <div className="admin-field">
                     <label className="admin-field-label">Shipment Type</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-box" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
+                      <i className="fa-solid fa-box" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', zIndex: 1 }}></i>
                       <select 
                         name="shipmentType" 
                         className="admin-field-input" 
@@ -482,7 +472,7 @@ export default function AdminCreateShipment() {
                     </div>
                     {formData.shipmentType === 'Other (Custom)' && (
                       <div style={{ marginTop: '0.5rem', position: 'relative' }}>
-                        <i className="fa-solid fa-pen" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
+                        <i className="fa-solid fa-pen" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', zIndex: 1 }}></i>
                         <input
                           type="text"
                           name="customShipmentType"
@@ -499,7 +489,7 @@ export default function AdminCreateShipment() {
                   <div className="admin-field">
                     <label className="admin-field-label">Customs Declared Value</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-file-invoice-dollar" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-file-invoice-dollar" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="text" name="customsValue" className="admin-field-input" placeholder="e.g. ₹5,000 or $50" value={formData.customsValue} onChange={handleChange} required style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
@@ -509,7 +499,7 @@ export default function AdminCreateShipment() {
                   <div className="admin-field">
                     <label className="admin-field-label">Weight (Calculates Price)</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-weight-hanging" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+                      <i className="fa-solid fa-weight-hanging" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
                       <input type="text" name="weight" className="admin-field-input" placeholder="e.g. 15 kg" value={formData.weight} onChange={handleWeightChange} required style={{ paddingLeft: '2.5rem' }} />
                     </div>
                   </div>
@@ -529,74 +519,72 @@ export default function AdminCreateShipment() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
                   <div className="admin-field">
-                    <label className="admin-field-label">Price Quoted</label>
-                    <div style={{ position: 'relative' }}>
-                      <i className={`fa-solid ${formData.price === 'Unavailable Service' ? 'fa-triangle-exclamation' : 'fa-indian-rupee-sign'}`} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: formData.price === 'Unavailable Service' ? '#E74C3C' : '#7091A8' }}></i>
-                      <input type="text" name="price" className="admin-field-input" placeholder="e.g. ₹12,000" value={formData.price} onChange={handleChange} required style={{ paddingLeft: '2.5rem', color: formData.price === 'Unavailable Service' ? '#E74C3C' : 'inherit', fontWeight: formData.price === 'Unavailable Service' ? '600' : 'normal' }} />
+                    <label className="admin-field-label">Price (from price list, incl. 18% GST)</label>
+                    <div className="admin-field-input" aria-live="polite" style={{ background: '#F8FAFC', fontWeight: 700, color: quote.state === 'error' ? '#B42318' : '#0F172A', minHeight: '42px', display: 'flex', alignItems: 'center' }}>
+                      {quote.state === 'ok' && <>₹{quote.total.toLocaleString('en-IN')} <span style={{ fontWeight: 400, color: '#64748B', marginLeft: '0.4rem', fontSize: '0.85rem' }}>(₹{quote.base.toLocaleString('en-IN')} + ₹{quote.gst.toLocaleString('en-IN')} GST)</span></>}
+                      {quote.state === 'loading' && 'Working out the price…'}
+                      {quote.state === 'idle' && <span style={{ fontWeight: 400, color: '#64748B' }}>Enter destination and weight</span>}
+                      {quote.state === 'error' && quote.message}
                     </div>
                   </div>
                   <div className="admin-field">
-                    <label className="admin-field-label">Service / Carrier</label>
+                    <label className="admin-field-label">Service</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-plane-departure" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
-                      <select name="carrier" className="admin-field-input" value={formData.carrier} onChange={handleChange} style={{ cursor: 'pointer', paddingLeft: '2.5rem' }}>
-                        <option>SAI Express (Default)</option>
-                        <option>DHL Express</option>
-                        <option>FedEx Priority</option>
-                        <option>UPS Saver</option>
+                      <i className="fa-solid fa-plane-departure" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', zIndex: 1 }}></i>
+                      <select name="serviceBrand" className="admin-field-input" value={formData.serviceBrand} onChange={handleChange} style={{ cursor: 'pointer', paddingLeft: '2.5rem' }}>
+                        {/^india$/i.test(formData.destination.trim()) ? (
+                          <>
+                            <option value="dom-express">Sai Domestic Express</option>
+                            <option value="dom-standard">Sai Domestic Standard</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="Sai Exp">Sai Express</option>
+                            <option value="Sai Priority">Sai Priority</option>
+                          </>
+                        )}
                       </select>
                     </div>
                   </div>
                   <div className="admin-field">
                     <label className="admin-field-label">Origin Hub</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-building" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
+                      <i className="fa-solid fa-building" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', zIndex: 1 }}></i>
                       <select name="originHub" className="admin-field-input" value={formData.originHub} onChange={handleChange} style={{ cursor: 'pointer', paddingLeft: '2.5rem' }}>
-                        <option>Kadapa Hub (Main)</option>
+                        <option>Kadapa Head Office</option>
+                        <option>Kadapa Branch 2 (Nagarajupeta)</option>
                         <option>Tirupati Branch</option>
-                        <option>Proddatur Drop-off</option>
+                        <option>Nellore Branch</option>
+                        <option>Proddatur Branch</option>
+                        <option>Rayachoty Branch</option>
                       </select>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                  <div className="admin-field">
-                    <label className="admin-field-label">Payment Method</label>
-                    <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-credit-card" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
-                      <select name="paymentMethod" className="admin-field-input" value={formData.paymentMethod} onChange={handleChange} style={{ cursor: 'pointer', paddingLeft: '2.5rem' }}>
-                        <option>Cash</option>
-                        <option>UPI / QR Code</option>
-                        <option>Bank Transfer</option>
-                        <option>Credit/Debit Card</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="admin-field">
-                    <label className="admin-field-label">Payment Status</label>
-                    <div style={{ position: 'relative' }}>
-                      <i className="fa-solid fa-circle-check" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8', zIndex: 1 }}></i>
-                      <select name="paymentStatus" className="admin-field-input" value={formData.paymentStatus} onChange={handleChange} style={{ cursor: 'pointer', paddingLeft: '2.5rem' }}>
-                        <option>Paid</option>
-                        <option>Pending</option>
-                        <option>To Be Billed</option>
-                      </select>
-                    </div>
+                <div className="admin-field" style={{ marginBottom: '1.5rem' }}>
+                  <label className="admin-field-label">Payment</label>
+                  <div style={{ position: 'relative' }}>
+                    <i className="fa-solid fa-credit-card" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', zIndex: 1 }}></i>
+                    <select name="paymentMethod" className="admin-field-input" value={formData.paymentMethod} onChange={handleChange} style={{ cursor: 'pointer', paddingLeft: '2.5rem' }}>
+                      <option value="cash">Cash received (paid)</option>
+                      <option value="upi">UPI received (paid)</option>
+                      <option value="later">Not paid yet (to be billed)</option>
+                    </select>
                   </div>
                 </div>
 
-                {formData.paymentMethod === 'UPI / QR Code' && (
-                  <div style={{ background: '#F8FBFC', padding: '1rem 1.5rem', borderRadius: '8px', border: '1px dashed var(--accent-teal)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+                {formData.paymentMethod === 'upi' && quote.state === 'ok' && (
+                  <div style={{ background: '#F8FAFC', padding: '1rem 1.5rem', borderRadius: '8px', border: '1px dashed var(--accent-teal)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                       <div style={{ width: '40px', height: '40px', background: 'var(--accent-teal)', color: 'white', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
                         <i className="fa-solid fa-qrcode"></i>
                       </div>
                       <div style={{ width: '100%' }}>
-                        <div style={{ fontSize: '0.85rem', color: '#7091A8', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 700, marginBottom: '0.2rem' }}>Official UPI ID for Payment</div>
+                        <div style={{ fontSize: '0.85rem', color: '#64748B', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 700, marginBottom: '0.2rem' }}>Official UPI ID for Payment</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <input type="text" name="upiId" value={formData.upiId} onChange={handleChange} className="admin-field-input" style={{ width: '220px', fontFamily: 'monospace', fontSize: '1.1rem', padding: '0.5rem', margin: 0, border: '1px solid #B8D5E5' }} />
-                          <button type="button" onClick={() => {navigator.clipboard.writeText(formData.upiId); alert('UPI ID Copied!');}} style={{ background: 'transparent', border: 'none', color: 'var(--accent-teal)', cursor: 'pointer', fontSize: '1.2rem', padding: '0.5rem' }} title="Copy UPI ID">
+                          <input type="text" name="upiId" value={formData.upiId} onChange={handleChange} className="admin-field-input" style={{ width: '220px', fontFamily: 'monospace', fontSize: '1.1rem', padding: '0.5rem', margin: 0, border: '1px solid #CBD5E1' }} />
+                          <button type="button" onClick={() => { navigator.clipboard.writeText(formData.upiId).catch(() => {}); }} style={{ background: 'transparent', border: 'none', color: 'var(--accent-teal)', cursor: 'pointer', fontSize: '1.2rem', padding: '0.5rem' }} title="Copy UPI ID">
                             <i className="fa-regular fa-copy"></i>
                           </button>
                         </div>
@@ -604,10 +592,10 @@ export default function AdminCreateShipment() {
                     </div>
                     <div style={{ background: 'white', padding: '0.5rem', borderRadius: '8px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                       <QRCodeSVG 
-                        value={`upi://pay?pa=${formData.upiId}&pn=Sai%20Couriers&cu=INR${formData.price ? '&am=' + parseFloat(formData.price.replace(/[^0-9.]/g, '')).toFixed(2) : ''}`} 
+                        value={`upi://pay?pa=${encodeURIComponent(formData.upiId)}&pn=Sai%20International%20Couriers&cu=INR&am=${quote.total.toFixed(2)}`} 
                         size={80} 
                       />
-                      <span style={{ fontSize: '0.7rem', color: '#7091A8', marginTop: '0.3rem', fontWeight: 'bold' }}>Scan to Pay</span>
+                      <span style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.3rem', fontWeight: 'bold' }}>Scan to Pay</span>
                     </div>
                   </div>
                 )}
@@ -618,12 +606,12 @@ export default function AdminCreateShipment() {
                 </div>
 
                 <div className="admin-field" style={{ marginTop: '0.5rem' }}>
-                  <label className="admin-field-label">Upload Stock / Items Images <span style={{ color: '#7091A8', fontWeight: 'normal' }}>(Will be printed on receipt)</span></label>
+                  <label className="admin-field-label">Upload Stock / Items Images <span style={{ color: '#64748B', fontWeight: 'normal' }}>(Will be printed on receipt)</span></label>
                   <input type="file" multiple accept="image/*" onChange={handleImageUpload} className="admin-field-input" style={{ padding: '0.5rem' }} />
                   {formData.images && formData.images.length > 0 && (
                     <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', flexWrap: 'wrap' }}>
                       {formData.images.map((img, idx) => (
-                        <div key={idx} style={{ position: 'relative', width: '90px', height: '90px', borderRadius: '8px', overflow: 'hidden', border: '2px solid #E3EDF3', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
+                        <div key={idx} style={{ position: 'relative', width: '90px', height: '90px', borderRadius: '8px', overflow: 'hidden', border: '2px solid #E2E8F0', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
                           <img src={img} alt={`Stock ${idx}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           <button 
                             type="button"
@@ -644,13 +632,18 @@ export default function AdminCreateShipment() {
                 </div>
               </div>
 
-              <div style={{ borderTop: '2px solid #F4F7F9', paddingTop: '1.5rem', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ borderTop: '2px solid #F8FAFC', paddingTop: '1.5rem', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {submitError && (
+                  <div role="alert" style={{ padding: '0.85rem 1rem', background: '#FEF2F2', color: '#991B1B', border: '1px solid #FCA5A5', borderRadius: '10px', fontWeight: 600 }}>
+                    {submitError}
+                  </div>
+                )}
 
                 <button type="submit" disabled={loading} className="admin-btn admin-btn-primary" style={{ padding: '1rem', fontSize: '1.1rem', width: '100%', justifyContent: 'center' }}>
                   {loading ? (
-                    <><i className="fa-solid fa-circle-notch fa-spin"></i> Generating...</>
+                    <><i className="fa-solid fa-circle-notch fa-spin"></i> Saving…</>
                   ) : (
-                    <><i className="fa-solid fa-barcode"></i> Generate AWB & Create Shipment</>
+                    <><i className="fa-solid fa-barcode"></i> Create shipment &amp; AWB</>
                   )}
                 </button>
               </div>
@@ -662,7 +655,7 @@ export default function AdminCreateShipment() {
         {showQrGenerator && (
           <div className="admin-modal-overlay" onClick={() => setShowQrGenerator(false)} style={{ zIndex: 9999 }}>
             <div className="admin-modal" onClick={e => e.stopPropagation()} style={{ textAlign: 'center', padding: '2rem' }}>
-              <h3 style={{ marginBottom: '1.5rem', color: '#1E3446' }}>Customer Details QR Code</h3>
+              <h3 style={{ marginBottom: '1.5rem', color: '#0F172A' }}>Customer Details QR Code</h3>
               <div style={{ background: 'white', padding: '1rem', borderRadius: '8px', display: 'inline-block', border: '1px solid #E2E8F0' }}>
                 <QRCodeSVG 
                   id="customer-qr-svg"
@@ -680,11 +673,11 @@ export default function AdminCreateShipment() {
                   })} 
                   size={250} 
                 />
-                <div style={{ marginTop: '1rem', fontWeight: 'bold', color: '#1E3446', fontSize: '1.2rem', letterSpacing: '2px', fontFamily: 'monospace' }}>
+                <div style={{ marginTop: '1rem', fontWeight: 'bold', color: '#0F172A', fontSize: '1.2rem', letterSpacing: '2px', fontFamily: 'monospace' }}>
                   {createdShipment?.awb || 'UNKNOWN'}
                 </div>
               </div>
-              <p style={{ marginTop: '1rem', color: '#7091A8', fontSize: '0.9rem' }}>Scan this code to instantly fill customer details</p>
+              <p style={{ marginTop: '1rem', color: '#64748B', fontSize: '0.9rem' }}>Scan this code to instantly fill customer details</p>
               
               <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginTop: '1.5rem' }}>
                 <button className="admin-btn admin-btn-outline" onClick={() => setShowQrGenerator(false)}>

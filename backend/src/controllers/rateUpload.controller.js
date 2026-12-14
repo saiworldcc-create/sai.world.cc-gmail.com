@@ -40,13 +40,12 @@ exports.applyRates = async (req, res) => {
     if (!carrier || !['dhl', 'ups', 'self'].includes(carrier)) return res.status(400).json({ success: false, message: 'Invalid carrier.' });
     if (!parsedRates || !parsedRates.zones || !parsedRates.rates) return res.status(400).json({ success: false, message: 'No parsed rate data provided.' });
 
-    const ratesPath = path.join(__dirname, '../data/carrierRates.json');
-    const currentData = JSON.parse(fs.readFileSync(ratesPath, 'utf8'));
-
+    const store = require('../services/rateStore');
+    const currentData = JSON.parse(JSON.stringify(await store.getRates()));
+    currentData.carriers[carrier] = currentData.carriers[carrier] || {};
     currentData.carriers[carrier].rates = parsedRates.rates;
     if (parsedRates.regions) currentData.carriers[carrier].regions = parsedRates.regions;
-
-    fs.writeFileSync(ratesPath, JSON.stringify(currentData, null, 2), 'utf8');
+    await store.saveRates(currentData); // saved in the database: survives redeploys, applies at once
 
     return res.json({ success: true, message: `${carrier.toUpperCase()} rates updated successfully with ${parsedRates.zones.length} zones.` });
   } catch (err) {

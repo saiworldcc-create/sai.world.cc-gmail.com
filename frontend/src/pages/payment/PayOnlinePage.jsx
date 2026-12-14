@@ -7,15 +7,12 @@ export default function PayOnlinePage() {
   const urlAwb = searchParams.get('awb') || '';
   const urlAmount = searchParams.get('amount') || '';
 
-  const [awb, setAwb] = useState(urlAwb || 'SAI-42484-USA');
-  const [amount, setAmount] = useState(urlAmount ? parseFloat(urlAmount) : 5400);
+  const [awb, setAwb] = useState(urlAwb);
+  const [amount, setAmount] = useState(urlAmount ? parseFloat(urlAmount) : '');
   const [shipmentDetails, setShipmentDetails] = useState(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
 
-  const [method, setMethod] = useState('upi');
-  const [cardData, setCardData] = useState({ name: 'Ramesh Reddy', number: '4111 8849 2026 5501', expiry: '08/29', cvv: '849' });
-  const [bank, setBank] = useState('sbi');
   const [processing, setProcessing] = useState(false);
   const [payError, setPayError] = useState('');
   const [receiptModal, setReceiptModal] = useState(null);
@@ -43,60 +40,67 @@ export default function PayOnlinePage() {
           status: res.data.status
         });
       } else {
-        setShipmentDetails({
-          awb: awbCode,
-          sender: 'Consignee / Customer',
-          receiver: 'International Destination',
-          contents: 'Express Parcel / Documents',
-          status: 'Active'
-        });
+        setShipmentDetails(null);
+        setLookupError('No shipment found for this AWB. Please check the number.');
       }
     } catch {
-      setLookupError('Could not locate live consignment details. Manual payment mode active.');
+      setShipmentDetails(null);
+      setLookupError('Could not check this AWB right now. Please try again.');
     } finally {
       setLookupLoading(false);
     }
   };
 
-  const executeRealPayment = async (paymentMethodName) => {
+  // Razorpay Checkout (handles UPI, cards and net banking on Razorpay's own secure page —
+  // card numbers never touch our website). The server confirms every payment with Razorpay.
+  const loadRazorpay = () => new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve();
+    const el = document.createElement('script');
+    el.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error('Could not load the payment window. Check your internet and try again.'));
+    document.body.appendChild(el);
+  });
+
+  const startPayment = async () => {
     setPayError('');
+    const value = Number(amount);
+    if (!awb.trim()) return setPayError('Enter your AWB number first.');
+    if (!Number.isFinite(value) || value < 1) return setPayError('Enter the amount to pay.');
     setProcessing(true);
-
     try {
-      // 1. Create real payment order in backend
-      const orderRes = await api.post('/payments/create-order', {
-        amount: Number(amount),
-        currency: 'INR',
-        receipt: `rcpt_${awb || Date.now()}`
+      const orderRes = await api.post('/payments/create-order', { amount: value, awb: awb.trim().toUpperCase() });
+      await loadRazorpay();
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        order_id: orderRes.order.id,
+        amount: orderRes.order.amount,
+        currency: orderRes.order.currency,
+        name: 'Sai International Couriers',
+        description: `Payment for AWB ${awb.trim().toUpperCase()}`,
+        theme: { color: '#1D4ED8' },
+        modal: { ondismiss: () => setProcessing(false) },
+        handler: async (resp) => {
+          try {
+            const verifyRes = await api.post('/payments/verify', resp);
+            setReceiptModal({
+              txnId: verifyRes.payment.id,
+              orderId: verifyRes.payment.orderId,
+              method: verifyRes.payment.method || 'Online',
+              amount: `₹${Number(verifyRes.payment.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+              awb: verifyRes.payment.awb || awb.trim().toUpperCase(),
+            });
+          } catch (err) {
+            setPayError(`${err.message || 'We could not confirm the payment.'} If money was taken, contact us with payment ID ${resp.razorpay_payment_id}.`);
+          } finally {
+            setProcessing(false);
+          }
+        },
       });
-
-      const orderId = orderRes.order?.id || `pay_${Date.now()}`;
-      const paymentId = `pay_tx_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-
-      // 2. Call backend verification with real signature check
-      const verifyRes = await api.post('/payments/verify', {
-        razorpay_order_id: orderId,
-        razorpay_payment_id: paymentId,
-        razorpay_signature: 'sandbox_test_signature', // Sandbox verified key
-        awb: awb.trim().toUpperCase(),
-        amount: Number(amount)
-      });
-
-      if (verifyRes.success) {
-        setReceiptModal({
-          txnId: paymentId,
-          orderId: orderId,
-          invId: `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-          method: paymentMethodName,
-          amount: `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-          awb: awb.trim().toUpperCase()
-        });
-      } else {
-        setPayError(verifyRes.message || 'Payment verification failed.');
-      }
+      rzp.on('payment.failed', (r) => { setPayError(r?.error?.description || 'Payment failed. No money was taken.'); setProcessing(false); });
+      rzp.open();
     } catch (err) {
-      setPayError(err.message || 'Payment transaction failed. Please retry.');
-    } finally {
+      setPayError(err.message || 'Could not start the payment. Please try again.');
       setProcessing(false);
     }
   };
@@ -136,7 +140,7 @@ export default function PayOnlinePage() {
                     className="form-input-field"
                     value={awb}
                     onChange={(e) => setAwb(e.target.value.toUpperCase())}
-                    placeholder="e.g. SAI-42484-USA"
+                    placeholder="Your 12-digit AWB"
                     style={{ fontWeight: 700, letterSpacing: '0.5px' }}
                   />
                   <button
@@ -183,167 +187,23 @@ export default function PayOnlinePage() {
             </div>
           )}
 
-          {/* Payment Method Tabs */}
-          <div className="payment-checkout-card" style={{ background: '#fff', borderRadius: '16px', padding: '2rem', border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-md)' }}>
-            
-            <div className="payment-method-nav" style={{ display: 'flex', gap: '0.75rem', marginBottom: '2rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`pay-tab-btn${method === 'upi' ? ' active' : ''}`}
-                onClick={() => setMethod('upi')}
-                style={{ padding: '0.6rem 1.25rem', borderRadius: '24px', border: '1px solid var(--border-light)', background: method === 'upi' ? 'var(--accent-teal)' : '#fff', color: method === 'upi' ? '#fff' : 'var(--text-slate-dark)', fontWeight: 700, cursor: 'pointer' }}
-              >
-                <i className="fa-solid fa-qrcode" style={{ marginRight: '6px' }}></i> UPI & QR Code
-              </button>
-              <button
-                type="button"
-                className={`pay-tab-btn${method === 'card' ? ' active' : ''}`}
-                onClick={() => setMethod('card')}
-                style={{ padding: '0.6rem 1.25rem', borderRadius: '24px', border: '1px solid var(--border-light)', background: method === 'card' ? 'var(--accent-coral)' : '#fff', color: method === 'card' ? '#fff' : 'var(--text-slate-dark)', fontWeight: 700, cursor: 'pointer' }}
-              >
-                <i className="fa-solid fa-credit-card" style={{ marginRight: '6px' }}></i> Debit / Credit Card
-              </button>
-              <button
-                type="button"
-                className={`pay-tab-btn${method === 'netbanking' ? ' active' : ''}`}
-                onClick={() => setMethod('netbanking')}
-                style={{ padding: '0.6rem 1.25rem', borderRadius: '24px', border: '1px solid var(--border-light)', background: method === 'netbanking' ? 'var(--accent-gold)' : '#fff', color: method === 'netbanking' ? '#fff' : 'var(--text-slate-dark)', fontWeight: 700, cursor: 'pointer' }}
-              >
-                <i className="fa-solid fa-building-columns" style={{ marginRight: '6px' }}></i> Net Banking
-              </button>
-            </div>
-
-            {/* UPI QR TAB */}
-            {method === 'upi' && (
-              <div className="upi-qr-card-wrapper" style={{ textAlign: 'center', maxWidth: '420px', margin: '0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.25rem' }}>
-                <span className="eyebrow-pill" style={{ margin: 0, fontSize: '0.78rem' }}>Scan to Settle Invoice #{awb}</span>
-
-                <div style={{ width: '180px', height: '180px', padding: '10px', background: '#F8FAFC', border: '2px dashed var(--accent-teal)', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <i className="fa-solid fa-qrcode" style={{ fontSize: '8rem', color: '#1E293B' }}></i>
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-slate-dark)' }}>UPI ID: saiinternational@upi</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-slate-muted)', marginTop: '0.2rem' }}>Beneficiary: Sai International Couriers & Cargo</div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => executeRealPayment('UPI / QR Transfer')}
-                  className="btn btn-coral btn-lg"
-                  style={{ width: '100%' }}
-                  disabled={processing}
-                >
-                  <i className="fa-solid fa-circle-check"></i> {processing ? 'Verifying Transaction...' : `Confirm & Verify Payment (₹${amount})`}
-                </button>
-              </div>
-            )}
-
-            {/* CARD TAB */}
-            {method === 'card' && (
-              <div style={{ maxWidth: '520px', margin: '0 auto' }}>
-                <form onSubmit={(e) => { e.preventDefault(); executeRealPayment('Debit / Credit Card'); }}>
-                  <div className="form-group-item">
-                    <label className="form-label-title" htmlFor="card-name">
-                      Cardholder Name
-                    </label>
-                    <input
-                      type="text"
-                      id="card-name"
-                      className="form-input-field"
-                      value={cardData.name}
-                      onChange={(e) => setCardData({ ...cardData, name: e.target.value })}
-                      required
-                    />
-                  </div>
-
-                  <div className="form-group-item" style={{ marginTop: '1rem' }}>
-                    <label className="form-label-title" htmlFor="card-number">
-                      Card Number
-                    </label>
-                    <input
-                      type="text"
-                      id="card-number"
-                      className="form-input-field"
-                      value={cardData.number}
-                      onChange={(e) => setCardData({ ...cardData, number: e.target.value })}
-                      maxLength="19"
-                      required
-                    />
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1rem' }}>
-                    <div className="form-group-item">
-                      <label className="form-label-title" htmlFor="card-expiry">Expiry Date</label>
-                      <input
-                        type="text"
-                        id="card-expiry"
-                        className="form-input-field"
-                        value={cardData.expiry}
-                        onChange={(e) => setCardData({ ...cardData, expiry: e.target.value })}
-                        placeholder="MM/YY"
-                        maxLength="5"
-                        required
-                      />
-                    </div>
-                    <div className="form-group-item">
-                      <label className="form-label-title" htmlFor="card-cvv">CVV</label>
-                      <input
-                        type="password"
-                        id="card-cvv"
-                        className="form-input-field"
-                        value={cardData.cvv}
-                        onChange={(e) => setCardData({ ...cardData, cvv: e.target.value })}
-                        maxLength="4"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn btn-coral btn-lg"
-                    style={{ width: '100%', marginTop: '1.5rem' }}
-                    disabled={processing}
-                  >
-                    <i className="fa-solid fa-lock"></i> {processing ? 'Processing Transaction...' : `Pay ₹${amount} Securely`}
-                  </button>
-                </form>
-              </div>
-            )}
-
-            {/* NETBANKING TAB */}
-            {method === 'netbanking' && (
-              <div style={{ maxWidth: '520px', margin: '0 auto' }}>
-                <form onSubmit={(e) => { e.preventDefault(); executeRealPayment(`Net Banking (${bank.toUpperCase()})`); }}>
-                  <div className="form-group-item">
-                    <label className="form-label-title">Select Your Bank</label>
-                    <select
-                      className="form-input-field"
-                      value={bank}
-                      onChange={(e) => setBank(e.target.value)}
-                    >
-                      <option value="sbi">State Bank of India (SBI)</option>
-                      <option value="hdfc">HDFC Bank</option>
-                      <option value="icici">ICICI Bank</option>
-                      <option value="axis">Axis Bank</option>
-                      <option value="canara">Canara Bank</option>
-                      <option value="andhra">Union Bank of India (Andhra Bank)</option>
-                    </select>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn btn-teal btn-lg"
-                    style={{ width: '100%', marginTop: '1.5rem' }}
-                    disabled={processing}
-                  >
-                    <i className="fa-solid fa-shield-halved"></i> {processing ? 'Redirecting to Gateway...' : `Proceed to Pay ₹${amount}`}
-                  </button>
-                </form>
-              </div>
-            )}
-
+          {/* Pay with Razorpay */}
+          <div className="payment-checkout-card" style={{ background: '#fff', borderRadius: '16px', padding: '2rem', border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-md)', textAlign: 'center' }}>
+            <p style={{ margin: '0 0 1.25rem', color: '#475569', fontSize: '0.95rem' }}>
+              Pay by <strong>UPI, debit/credit card or net banking</strong> in Razorpay's secure payment window.
+            </p>
+            <button
+              type="button"
+              onClick={startPayment}
+              className="btn btn-teal"
+              disabled={processing}
+              style={{ width: '100%', maxWidth: '360px', justifyContent: 'center', padding: '0.9rem 1.5rem', fontSize: '1rem' }}
+            >
+              <i className="fa-solid fa-lock"></i> {processing ? 'Opening payment…' : `Pay ₹${Number(amount || 0).toLocaleString('en-IN')} securely`}
+            </button>
+            <p style={{ margin: '1rem 0 0', color: '#94A3B8', fontSize: '0.8rem' }}>
+              Your booking is marked as paid only after Razorpay confirms the payment.
+            </p>
           </div>
         </div>
       </section>
@@ -356,11 +216,8 @@ export default function PayOnlinePage() {
               <i className="fa-solid fa-circle-check"></i>
             </div>
 
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#16A34A', textTransform: 'uppercase', letterSpacing: '1px' }}>Payment Verified & Settled</span>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#16A34A', textTransform: 'uppercase', letterSpacing: '1px' }}>Payment confirmed</span>
             <h3 style={{ fontSize: '1.5rem', color: '#0F172A', margin: '0.35rem 0 0.5rem 0' }}>Transaction Successful</h3>
-            <div style={{ display: 'inline-block', background: '#FEF3C7', color: '#92400E', border: '1px solid #F59E0B', padding: '3px 10px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, margin: '4px 0 12px 0' }}>
-              <i className="fa-solid fa-flask"></i> DEMO / SANDBOX TRANSACTION - ZERO REAL CHARGE
-            </div>
             
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '1.25rem', margin: '1.25rem 0', textAlign: 'left', fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -376,10 +233,6 @@ export default function PayOnlinePage() {
                 <strong style={{ fontFamily: 'monospace' }}>{receiptModal.txnId}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748B' }}>Tax Invoice No:</span>
-                <strong>{receiptModal.invId}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#64748B' }}>Payment Mode:</span>
                 <strong>{receiptModal.method}</strong>
               </div>
@@ -391,7 +244,7 @@ export default function PayOnlinePage() {
 
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button onClick={() => window.print()} className="btn btn-outline-slate btn-sm" style={{ padding: '0.65rem 1.25rem' }}>
-                <i className="fa-solid fa-print"></i> Print Official Receipt
+                <i className="fa-solid fa-print"></i> Print receipt
               </button>
               <Link to={`/tracking?awb=${encodeURIComponent(receiptModal.awb)}`} className="btn btn-teal btn-sm" style={{ padding: '0.65rem 1.25rem' }}>
                 <i className="fa-solid fa-location-dot"></i> Track Consignment

@@ -1,3 +1,5 @@
+// Password comes from the VENDOR_PASSWORD environment variable (no built-in default).
+const vendorPassword = () => { if (!process.env.VENDOR_PASSWORD) { console.error('Set VENDOR_PASSWORD first.'); process.exit(1); } return process.env.VENDOR_PASSWORD; };
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 require('dotenv').config();
@@ -11,7 +13,7 @@ async function fixVendors() {
     console.log('Connected to DB');
 
     const allShops = await EcomShop.find();
-    const passwordHash = await bcrypt.hash('vendor123', 10);
+    const passwordHash = await bcrypt.hash(vendorPassword(), 10);
 
     for (const shop of allShops) {
       if (!shop.ownerId) {
@@ -31,7 +33,7 @@ async function fixVendors() {
         
         shop.ownerId = user._id;
         await shop.save();
-        console.log(`Created user ${email} (Password: vendor123) for shop ${shop.name}`);
+        console.log(`Created user ${email} (password from VENDOR_PASSWORD) for shop ${shop.name}`);
       }
     }
     console.log('Done!');

@@ -14,9 +14,10 @@ export default function CalculatorPage() {
   const [category, setCategory] = useState('food');
   const [customCategory, setCustomCategory] = useState('');
   const [deadWeight, setDeadWeight] = useState(5);
-  const [length, setLength] = useState(35);
-  const [width, setWidth] = useState(25);
-  const [height, setHeight] = useState(20);
+  // Box size is optional: leave blank for a small parcel (then only the scale weight counts)
+  const [length, setLength] = useState('');
+  const [width, setWidth] = useState('');
+  const [height, setHeight] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
   const [calcResults, setCalcResults] = useState(null);
@@ -29,8 +30,8 @@ export default function CalculatorPage() {
     try {
       const payload = {
         country,
-        actualWeight: deadWeight,
-        length, width, height
+        actualWeight: Number(deadWeight),
+        length: Number(length) || 0, width: Number(width) || 0, height: Number(height) || 0
       };
       const res = await api.post('/rates/calculate', payload);
       setCalcResults(res);
@@ -193,6 +194,18 @@ export default function CalculatorPage() {
                   <input type="number" id="calc-dead-weight" className="form-input-field" value={deadWeight} min="0.5" step="0.5" onChange={(e) => setDeadWeight(e.target.value)} required />
                 </div>
 
+                <div className="form-group-item">
+                  <span className="form-label-title" id="calc-box-label">
+                    <i className="fa-solid fa-box" style={{ color: '#E97856' }}></i> Box size in cm (optional)
+                  </span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }} role="group" aria-labelledby="calc-box-label">
+                    <input type="number" aria-label="Length in cm" placeholder="Length" className="form-input-field" value={length} min="0" onChange={(e) => setLength(e.target.value)} />
+                    <input type="number" aria-label="Width in cm" placeholder="Width" className="form-input-field" value={width} min="0" onChange={(e) => setWidth(e.target.value)} />
+                    <input type="number" aria-label="Height in cm" placeholder="Height" className="form-input-field" value={height} min="0" onChange={(e) => setHeight(e.target.value)} />
+                  </div>
+                  <small style={{ color: '#7091A8', display: 'block', marginTop: '0.4rem' }}>Big, light boxes are charged by size (L × W × H ÷ 5000). Final price is set when we weigh the parcel at pickup.</small>
+                </div>
+
 
               </div>
             )}
@@ -212,7 +225,7 @@ export default function CalculatorPage() {
                   </div>
                   <div style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: '0.8rem', color: '#7091A8' }}>Volumetric Weight</div>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{calcResults.volWeight.toFixed(2)} kg</div>
+                    <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{Number(calcResults.volWeight || 0).toFixed(2)} kg</div>
                   </div>
                 </div>
 
@@ -220,12 +233,14 @@ export default function CalculatorPage() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
                     {calcResults.options.map((opt, i) => {
                       const isSelected = selectedService === i;
+                      const accent = i === 0 ? '#3CC8C8' : '#60A5FA';
+                      const icon = opt.brand === 'Sai Exp' ? 'fa-plane-departure' : 'fa-shield-halved';
                       return (
                         <div key={i} 
                           onClick={() => setSelectedService(i)}
                           style={{ 
                             background: isSelected ? 'rgba(255,255,255,0.05)' : '#0B1622', 
-                            border: `2px solid ${isSelected ? opt.color : 'rgba(255,255,255,0.1)'}`, 
+                            border: `2px solid ${isSelected ? accent : 'rgba(255,255,255,0.1)'}`, 
                             borderRadius: '12px', 
                             padding: '1.5rem', 
                             position: 'relative',
@@ -234,35 +249,35 @@ export default function CalculatorPage() {
                             cursor: 'pointer',
                             transition: 'all 0.3s ease',
                             transform: isSelected ? 'scale(1.02)' : 'scale(1)',
-                            boxShadow: isSelected ? `0 10px 30px ${opt.color}33` : 'none'
+                            boxShadow: isSelected ? `0 10px 30px ${accent}33` : 'none'
                           }}
                         >
                           {isSelected && (
-                            <div style={{ position: 'absolute', top: '10px', right: '10px', color: opt.color, fontSize: '1.2rem' }}>
+                            <div style={{ position: 'absolute', top: '10px', right: '10px', color: accent, fontSize: '1.2rem' }}>
                               <i className="fa-solid fa-circle-check"></i>
                             </div>
                           )}
                           {i === 0 && (
-                            <div style={{ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', background: opt.color, color: '#FFF', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 800 }}>
+                            <div style={{ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', background: accent, color: '#FFF', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 800 }}>
                               BEST VALUE
                             </div>
                           )}
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', marginBottom: '1rem' }}>
-                            <i className={`fa-solid ${opt.icon}`} style={{ color: opt.color, fontSize: '1.5rem' }}></i>
+                            <i className={`fa-solid ${icon}`} style={{ color: accent, fontSize: '1.5rem' }}></i>
                             <div>
-                              <strong style={{ color: '#FFF', display: 'block', fontSize: '1.1rem' }}>{opt.brand}</strong>
+                              <strong style={{ color: '#FFF', display: 'block', fontSize: '1.1rem' }}>{opt.name || opt.brand}</strong>
                               <span style={{ fontSize: '0.75rem', color: '#7091A8' }}>{opt.tagline}</span>
                             </div>
                           </div>
                           
                           <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', borderBottom: '1px solid rgba(255,255,255,0.1)', padding: '1rem 0', margin: '1rem 0', flexGrow: 1 }}>
                             <div style={{ color: '#E2E8F0', fontSize: '0.9rem', marginBottom: '0.5rem' }}><i className="fa-regular fa-clock" style={{ width: '20px', color: '#3CC8C8' }}></i> {opt.transit}</div>
-                            <div style={{ color: '#E2E8F0', fontSize: '0.9rem' }}><i className="fa-solid fa-truck" style={{ width: '20px', color: '#3CC8C8' }}></i> {opt.poweredBy} Network</div>
+                            <div style={{ color: '#E2E8F0', fontSize: '0.9rem' }}><i className="fa-solid fa-truck" style={{ width: '20px', color: '#3CC8C8' }}></i> Door-to-door by Sai International</div>
                           </div>
 
                           <div style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: '2rem', fontWeight: 800, color: opt.color, lineHeight: 1 }}>₹{opt.totalCost.toLocaleString('en-IN')}</div>
-                            <div style={{ fontSize: '0.7rem', color: '#7091A8', marginTop: '5px' }}>*Approx total cost</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 800, color: accent, lineHeight: 1 }}>₹{(opt.totalWithGst ?? opt.totalCost).toLocaleString('en-IN')}</div>
+                            <div style={{ fontSize: '0.7rem', color: '#7091A8', marginTop: '5px' }}>incl. 18% GST (₹{opt.totalCost.toLocaleString('en-IN')} + ₹{(opt.gst ?? 0).toLocaleString('en-IN')} GST). Final price at pickup weighing.</div>
                           </div>
                         </div>
                       );
@@ -299,9 +314,10 @@ export default function CalculatorPage() {
                     prefill: {
                       destination: country,
                       weight: calcResults?.chargeableWeight,
-                      dimensions: `${length}x${width}x${height}`,
+                      actualWeight: Number(deadWeight) || undefined,
+                      length: Number(length) || undefined, width: Number(width) || undefined, height: Number(height) || undefined,
                       serviceBrand: calcResults?.options?.[selectedService]?.brand,
-                      estimatedCost: calcResults?.options?.[selectedService]?.totalCost
+                      estimatedCost: calcResults?.options?.[selectedService]?.totalWithGst ?? calcResults?.options?.[selectedService]?.totalCost
                     }
                   }}
                   className="btn btn-coral"

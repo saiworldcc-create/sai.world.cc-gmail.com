@@ -11,28 +11,26 @@ eventBus.on('ORDER_PACKED', async (orderData) => {
     // Simulate delay or external API call to 3PL provider
     await new Promise(resolve => setTimeout(resolve, 2000));
     
+    const sa = orderData.shippingAddress || {};
+    const kg = (orderData.items || []).reduce((t, i) => t + (Number(i.quantity) || 0), 0);
+    // Field names match the Shipment model (sender/receiver are text)
     await Shipment.create({
       awb: orderData.awbNumber,
-      sender: {
-        name: orderData.shop.name,
-        phone: 'N/A', 
-        address: orderData.shop.tradeLicense || 'Vendor Warehouse' 
-      },
-      receiver: {
-        name: orderData.shippingAddress.name,
-        phone: orderData.shippingAddress.phone,
-        address: `${orderData.shippingAddress.address}, ${orderData.shippingAddress.city}`
-      },
-      packageDetails: {
-        weight: orderData.items.reduce((acc, i) => acc + i.quantity, 0),
-        dimensions: 'Standard B2B Box',
-        contentDescription: 'B2B Procurement Goods'
-      },
-      status: 'Pickup Pending',
-      paymentStatus: 'Paid',
-      pricing: { total: orderData.financials.shippingCost }
+      status: 'Booked',
+      stage: 1,
+      sender: (orderData.shop && orderData.shop.name) || 'Sai seller',
+      receiver: sa.name || 'Buyer',
+      contents: `B2B order ${orderData.poNumber || ''}`.trim(),
+      carrier: 'Sai International',
+      deadWeight: 'To be weighed',
+      volWeight: 'To be weighed',
+      chargeableWeight: kg ? `${kg} items` : 'To be weighed',
+      origin: (orderData.shop && (orderData.shop.city || orderData.shop.name)) || 'Seller warehouse',
+      destination: [sa.address, sa.city, sa.state, sa.country].filter(Boolean).join(', ') || 'Buyer address',
+      eta: 'To be confirmed',
+      history: [{ status: 'Booked', time: require('../utils/time').istTime(), location: 'Seller warehouse', completed: true, active: true }],
     });
-    
+
     console.log(`[Logistics Worker] Successfully created Shipment for AWB: ${orderData.awbNumber}`);
   } catch (error) {
     console.error(`[Logistics Worker] Failed to process ORDER_PACKED event:`, error.message);

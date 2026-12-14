@@ -1,267 +1,283 @@
-import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api, { getAllContentPages } from '../../../services/api';
-import { LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAdminAuth } from '../../../context/AdminAuthContext';
 
-const COLORS = ['#3C9290', '#E97856', '#27AE60', '#D5A85F', '#9B59B6', '#E74C3C'];
+const PIE_COLORS = ['#1D4ED8', '#F97316', '#16A34A', '#EAB308', '#7C3AED', '#DC2626'];
 
 const QUICK_PAGES = [
-  { key: 'branding', label: 'Branding & Logo', icon: 'fa-palette', link: '/admin/branding' },
-  { key: 'home', label: 'Home Page', icon: 'fa-house' },
-  { key: 'about', label: 'About Page', icon: 'fa-circle-info' },
-  { key: 'services', label: 'Services Page', icon: 'fa-boxes-stacking' },
-  { key: 'food-shipping', label: 'Food Shipping', icon: 'fa-jar' },
-  { key: 'contact', label: 'Contact Page', icon: 'fa-envelope' },
-  { key: 'branches', label: 'Branches Page', icon: 'fa-location-dot' },
-  { key: 'tracking', label: 'Tracking Page', icon: 'fa-satellite-dish' },
-  { key: 'calculator', label: 'Rate Calculator', icon: 'fa-calculator' },
-  { key: 'customs-guide', label: 'Customs Guide', icon: 'fa-file-shield' },
-  { key: 'book-pickup', label: 'Book Pickup', icon: 'fa-truck-fast' },
+  { key: 'branding', label: 'Branding & logo', icon: 'fa-palette', link: '/admin/branding' },
+  { key: 'home', label: 'Home page', icon: 'fa-house' },
+  { key: 'about', label: 'About', icon: 'fa-circle-info' },
+  { key: 'services', label: 'Services', icon: 'fa-boxes-stacking' },
+  { key: 'food-shipping', label: 'Food shipping', icon: 'fa-jar' },
+  { key: 'contact', label: 'Contact', icon: 'fa-envelope' },
+  { key: 'branches', label: 'Branches', icon: 'fa-location-dot' },
+  { key: 'tracking', label: 'Tracking', icon: 'fa-satellite-dish' },
+  { key: 'calculator', label: 'Price calculator', icon: 'fa-calculator' },
+  { key: 'customs-guide', label: 'Customs guide', icon: 'fa-file-shield' },
+  { key: 'book-pickup', label: 'Book pickup', icon: 'fa-truck-fast' },
 ];
+
+const EMPTY_STATS = { totalBookings: 0, activeShipments: 0, totalShipments: 0, unreadMessages: 0, recentBookings: [] };
+
+const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+const inrShort = (n) => (n >= 100000 ? `₹${(n / 100000).toFixed(1)}L` : n >= 1000 ? `₹${Math.round(n / 1000)}k` : `₹${n}`);
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function timeAgo(date) {
+  const s = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
+  if (s < 60) return 'Just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+const STATUS_TONE = { Delivered: 'green', Cancelled: 'red', 'Picked Up': 'blue', 'In Transit': 'blue', 'Out for Delivery': 'amber' };
+
+function EmptyChart({ icon, text }) {
+  return (
+    <div className="as-empty as-empty-chart">
+      <i className={`fa-solid ${icon}`}></i>
+      <p>{text}</p>
+    </div>
+  );
+}
 
 export default function AdminHome() {
   const { admin } = useAdminAuth();
   const isSuperAdmin = admin?.role === 'super-admin';
+  const firstName = (admin?.name || '').split(' ')[0];
 
-  // React Query for Pages
   const { data: pages = [] } = useQuery({
     queryKey: ['adminPages'],
-    queryFn: async () => {
-      const res = await getAllContentPages();
-      return res.data || [];
-    }
+    queryFn: async () => (await getAllContentPages()).data || [],
+    enabled: isSuperAdmin,
   });
 
-  // React Query for Real-time Stats
-  const { data: stats = {
-    totalBookings: 0,
-    activeShipments: 0,
-    totalShipments: 0,
-    unreadMessages: 0,
-    recentBookings: []
-  } } = useQuery({
+  const { data: stats = EMPTY_STATS } = useQuery({
     queryKey: ['adminStats'],
     queryFn: async () => {
       const res = await api.get('/admin/stats');
-      return res.success ? res.stats : { totalBookings: 0, activeShipments: 0, totalShipments: 0, unreadMessages: 0, recentBookings: [] };
+      return res.success ? res.stats : EMPTY_STATS;
     },
-    refetchInterval: 10000, // Poll every 10 seconds for real-time feel
+    refetchInterval: 10000,
   });
 
-  // Phase 9: Enterprise Analytics Queries
   const { data: revenueData = [] } = useQuery({
     queryKey: ['adminRevenueAnalytics'],
-    queryFn: async () => {
-      const res = await api.get('/analytics/revenue');
-      return res.data || [];
-    }
+    queryFn: async () => (await api.get('/analytics/revenue')).data || [],
   });
 
   const { data: shipmentData = [] } = useQuery({
     queryKey: ['adminShipmentAnalytics'],
-    queryFn: async () => {
-      const res = await api.get('/analytics/shipments');
-      return res.data || [];
-    }
+    queryFn: async () => (await api.get('/analytics/shipments')).data || [],
   });
 
+  const revenueTotal = revenueData.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
+  const shipmentTotal = shipmentData.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+
+  const STAT_CARDS = [
+    { label: 'Pickup bookings', value: stats.totalBookings, icon: 'fa-calendar-check', tone: 'blue', to: '/admin/bookings' },
+    { label: 'Shipments on the way', value: stats.activeShipments, icon: 'fa-truck-fast', tone: 'orange', to: '/admin/shipments' },
+    { label: 'All shipments', value: stats.totalShipments, icon: 'fa-box', tone: 'green', to: '/admin/shipments' },
+    { label: 'Unread messages', value: stats.unreadMessages, icon: 'fa-envelope', tone: 'amber', to: '/admin/messages' },
+  ];
+
+  const QUICK_ACTIONS = [
+    { label: 'Create shipment', icon: 'fa-plus', to: '/admin/create-shipment', primary: true },
+    { label: 'Pickup bookings', icon: 'fa-calendar-check', to: '/admin/bookings' },
+    { label: 'Dispatch drivers', icon: 'fa-route', to: '/admin/dispatch' },
+    ...(isSuperAdmin ? [{ label: 'Domestic prices', icon: 'fa-indian-rupee-sign', to: '/admin/domestic-prices' }] : []),
+  ];
+
   return (
-    <div className="admin-panel-content">
-      {/* Welcome */}
-      <div className="admin-welcome-banner">
+    <div className="admin-panel-content as-home">
+      {/* Greeting + quick actions */}
+      <section className="as-hello">
         <div>
-          <h2>Welcome to Sai Couriers CMS</h2>
-          <p>Manage all website content, images, shipments, and bookings from this dashboard.</p>
+          <h1>{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+          <p>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </div>
-        {isSuperAdmin && (
-          <Link to="/admin/pages/home" className="admin-btn admin-btn-primary">
-            <i className="fa-solid fa-pencil"></i> Edit Home Page
+        <div className="as-actions">
+          {QUICK_ACTIONS.map(a => (
+            <Link key={a.to} to={a.to} className={`admin-btn ${a.primary ? 'admin-btn-primary' : 'admin-btn-outline'}`}>
+              <i className={`fa-solid ${a.icon}`}></i> {a.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Stat cards */}
+      <div className="admin-stats-grid">
+        {STAT_CARDS.map(c => (
+          <Link key={c.label} to={c.to} className="admin-stat-card as-stat-link">
+            <div className={`admin-stat-icon as-tone-${c.tone}`}><i className={`fa-solid ${c.icon}`}></i></div>
+            <div>
+              <div className="admin-stat-value">{Number(c.value || 0).toLocaleString('en-IN')}</div>
+              <div className="admin-stat-label">{c.label}</div>
+            </div>
           </Link>
+        ))}
+      </div>
+
+      {/* Charts */}
+      <div className="as-grid-2-1">
+        <div className="as-card">
+          <div className="as-card-head">
+            <div>
+              <h3>Revenue</h3>
+              <span className="as-muted">Last 30 days</span>
+            </div>
+            {revenueData.length > 0 && <strong className="as-big">{inr(revenueTotal)}</strong>}
+          </div>
+          {revenueData.length === 0 ? (
+            <EmptyChart icon="fa-chart-line" text="No payments recorded in the last 30 days." />
+          ) : (
+            <div className="as-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={revenueData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="asRevenue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1D4ED8" stopOpacity={0.22} />
+                      <stop offset="100%" stopColor="#1D4ED8" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false}
+                    tickFormatter={(t) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} minTickGap={24} />
+                  <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={inrShort} width={48} />
+                  <Tooltip formatter={(v) => [inr(v), 'Revenue']}
+                    labelFormatter={(t) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    contentStyle={{ borderRadius: 10, border: '1px solid #E2E8F0', boxShadow: '0 8px 24px rgba(15,23,42,.08)' }} />
+                  <Area type="monotone" dataKey="revenue" stroke="#1D4ED8" strokeWidth={2.5} fill="url(#asRevenue)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="as-card">
+          <div className="as-card-head">
+            <div>
+              <h3>Shipments by status</h3>
+              <span className="as-muted">All time</span>
+            </div>
+          </div>
+          {shipmentData.length === 0 ? (
+            <EmptyChart icon="fa-chart-pie" text="No shipments yet." />
+          ) : (
+            <div className="as-donut-wrap">
+              <div className="as-donut">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={shipmentData} innerRadius="62%" outerRadius="92%" paddingAngle={2} dataKey="value" stroke="none">
+                      {shipmentData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #E2E8F0' }} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="as-donut-center"><strong>{shipmentTotal}</strong><span>total</span></div>
+              </div>
+              <ul className="as-legend">
+                {shipmentData.map((d, i) => (
+                  <li key={d.name}>
+                    <span className="as-legend-dot" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                    <span>{d.name}</span>
+                    <strong>{d.value}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Recent pickups */}
+      <div className="as-card as-card-flush">
+        <div className="as-card-head">
+          <div>
+            <h3>Latest pickup bookings</h3>
+            <span className="as-muted">Newest 5</span>
+          </div>
+          <Link to="/admin/bookings" className="as-link">View all <i className="fa-solid fa-arrow-right"></i></Link>
+        </div>
+        {stats.recentBookings?.length ? (
+          <div className="admin-table-wrapper as-table-plain">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>AWB</th>
+                  <th>Pickup address</th>
+                  <th>Status</th>
+                  <th>Booked</th>
+                  <th aria-label="Map"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.recentBookings.map(b => (
+                  <tr key={b._id}>
+                    <td>
+                      <div className="as-strong">{b.senderName}</div>
+                      <div className="as-muted">{b.senderPhone}</div>
+                    </td>
+                    <td><span className="as-mono">{b.awb}</span></td>
+                    <td><div className="as-ellipsis" title={b.senderAddress}>{b.senderAddress}</div></td>
+                    <td><span className={`as-pill as-pill-${STATUS_TONE[b.status] || 'gray'}`}>{b.status || 'Pending'}</span></td>
+                    <td className="as-muted">{b.createdAt ? timeAgo(b.createdAt) : '—'}</td>
+                    <td className="as-right">
+                      {b.location?.lat ? (
+                        <a className="as-link" href={`https://www.google.com/maps/search/?api=1&query=${b.location.lat},${b.location.lng}`} target="_blank" rel="noreferrer">
+                          <i className="fa-solid fa-location-dot"></i> Map
+                        </a>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="as-empty">
+            <i className="fa-solid fa-calendar-check"></i>
+            <p>No pickup bookings yet. New bookings from the customer app will show here.</p>
+          </div>
         )}
       </div>
 
-      {/* Stat Cards */}
-      <div className="admin-stats-grid">
-        <div className="admin-stat-card">
-          <div className="admin-stat-icon" style={{ background: '#3C929018', color: '#3C9290' }}>
-            <i className="fa-solid fa-calendar-check"></i>
-          </div>
-          <div>
-            <div className="admin-stat-value" style={{ color: '#1E3446' }}>{stats.totalBookings}</div>
-            <div className="admin-stat-label" style={{ color: '#3C5B72', fontWeight: 500 }}>Total Bookings</div>
-          </div>
-        </div>
-        <div className="admin-stat-card">
-          <div className="admin-stat-icon" style={{ background: '#E9785618', color: '#E97856' }}>
-            <i className="fa-solid fa-truck-fast"></i>
-          </div>
-          <div>
-            <div className="admin-stat-value" style={{ color: '#1E3446' }}>{stats.activeShipments}</div>
-            <div className="admin-stat-label" style={{ color: '#3C5B72', fontWeight: 500 }}>Active Shipments</div>
-          </div>
-        </div>
-        <div className="admin-stat-card">
-          <div className="admin-stat-icon" style={{ background: '#27AE6018', color: '#27AE60' }}>
-            <i className="fa-solid fa-box-archive"></i>
-          </div>
-          <div>
-            <div className="admin-stat-value" style={{ color: '#1E3446' }}>{stats.totalShipments}</div>
-            <div className="admin-stat-label" style={{ color: '#3C5B72', fontWeight: 500 }}>Total Shipments</div>
-          </div>
-        </div>
-        <div className="admin-stat-card">
-          <div className="admin-stat-icon" style={{ background: '#D5A85F18', color: '#D5A85F' }}>
-            <i className="fa-solid fa-envelope"></i>
-          </div>
-          <div>
-            <div className="admin-stat-value" style={{ color: '#1E3446' }}>{stats.unreadMessages}</div>
-            <div className="admin-stat-label" style={{ color: '#3C5B72', fontWeight: 500 }}>Unread Messages</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Analytics Charts (Phase 9) */}
-      <div className="admin-section-title" style={{ marginTop: '2rem' }}>
-        <i className="fa-solid fa-chart-line"></i> Enterprise Analytics
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
-        
-        {/* Revenue Area Chart */}
-        <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', height: '350px' }}>
-          <h4 style={{ marginTop: 0, marginBottom: '1.5rem', color: '#1E3446' }}>30-Day Escrow Revenue Trend</h4>
-          <ResponsiveContainer width="100%" height="80%">
-            <AreaChart data={revenueData}>
-              <defs>
-                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3C9290" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="#3C9290" stopOpacity={0}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
-              <XAxis dataKey="date" stroke="var(--text-slate-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(tick) => tick.slice(5)} />
-              <YAxis stroke="var(--text-slate-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(tick) => `$${tick}`} />
-              <Tooltip 
-                contentStyle={{ background: 'var(--bg-card-tint)', border: '1px solid var(--border-light)', borderRadius: '8px', color: '#1E3446' }} 
-                itemStyle={{ color: 'var(--accent-teal)' }}
-              />
-              <Area type="monotone" dataKey="revenue" stroke="#3C9290" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Shipment Volume Pie Chart */}
-        <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', height: '350px', display: 'flex', flexDirection: 'column' }}>
-          <h4 style={{ marginTop: 0, marginBottom: '0.5rem', color: '#1E3446' }}>Global Shipment Status</h4>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={shipmentData}
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={90}
-                paddingAngle={5}
-                dataKey="value"
-              >
-                {shipmentData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip contentStyle={{ borderRadius: '8px' }} />
-              <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-
-      </div>
-
-      {/* Hotspots / Recent Bookings */}
-      <div className="admin-section-title" style={{ marginTop: '2.5rem' }}>
-        <i className="fa-solid fa-location-dot"></i> Recent Pickup Hotspots
-      </div>
-      <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E3EDF3', overflow: 'hidden', marginBottom: '2rem' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-          <thead style={{ background: '#1E3446', color: '#FFFFFF', borderBottom: '1px solid #E3EDF3' }}>
-            <tr>
-              <th style={{ padding: '1rem', fontWeight: 600 }}>Customer</th>
-              <th style={{ padding: '1rem', fontWeight: 600 }}>AWB / Branch</th>
-              <th style={{ padding: '1rem', fontWeight: 600 }}>Location / Coordinates</th>
-              <th style={{ padding: '1rem', fontWeight: 600 }}>Map Link</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.recentBookings && stats.recentBookings.length > 0 ? (
-              stats.recentBookings.map(b => (
-                <tr key={b._id} style={{ borderBottom: '1px solid #E3EDF3' }}>
-                  <td style={{ padding: '1rem', color: '#1E3446', fontWeight: 500 }}>{b.senderName}<br/><span style={{fontSize: '0.8rem', color: '#7091A8', fontWeight: 400}}>{b.senderPhone}</span></td>
-                  <td style={{ padding: '1rem', color: '#1E3446' }}>
-                    <span style={{ color: 'var(--accent-teal)', fontWeight: 'bold' }}>{b.awb}</span><br/>
-                    <span style={{fontSize: '0.8rem', color: '#7091A8'}}>{b.branchZone}</span>
-                  </td>
-                  <td style={{ padding: '1rem', color: '#4A6B82' }}>
-                    <div style={{ maxWidth: '250px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={b.senderAddress}>{b.senderAddress}</div>
-                    {b.location?.lat && (
-                      <span style={{fontSize: '0.75rem', background: '#E9785615', color: '#E97856', padding: '2px 6px', borderRadius: '4px'}}>
-                        GPS: {b.location.lat.toFixed(4)}, {b.location.lng.toFixed(4)}
-                      </span>
-                    )}
-                  </td>
-                  <td style={{ padding: '1rem' }}>
-                    {b.location?.lat ? (
-                      <a href={`https://www.google.com/maps/search/?api=1&query=${b.location.lat},${b.location.lng}`} target="_blank" rel="noreferrer" style={{color: 'var(--accent-coral)', textDecoration: 'none', fontWeight: 'bold'}}>
-                        <i className="fa-solid fa-map-location-dot"></i> View on Map
-                      </a>
-                    ) : (
-                      <span style={{ color: '#7091A8', fontSize: '0.85rem' }}>Manual Address</span>
-                    )}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="4" style={{ padding: '2rem', textAlign: 'center', color: '#7091A8' }}>No recent pickup requests found.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Quick Edit Pages (Super Admin Only) */}
+      {/* Website pages (super admin) */}
       {isSuperAdmin && (
-        <>
-          <div className="admin-section-title">
-            <i className="fa-solid fa-file-pen"></i> Quick Page Editor
+        <div className="as-card">
+          <div className="as-card-head">
+            <div>
+              <h3>Edit website pages</h3>
+              <span className="as-muted">Changes show on the live website after you save</span>
+            </div>
           </div>
-          <div className="admin-pages-grid">
+          <div className="as-page-grid">
             {QUICK_PAGES.map(page => {
               const dbPage = pages.find(p => p.page === page.key);
               return (
-                <Link key={page.key} to={page.link || `/admin/pages/${page.key}`} className="admin-page-card">
-                  <div className="admin-page-icon">
-                    <i className={`fa-solid ${page.icon}`}></i>
-                  </div>
-                  <div className="admin-page-info">
-                    <div className="admin-page-name">{page.label}</div>
-                    <div className="admin-page-updated">
-                      {dbPage ? `Updated: ${new Date(dbPage.updatedAt).toLocaleDateString('en-IN')}` : 'Not synced yet'}
-                    </div>
-                  </div>
-                  <i className="fa-solid fa-chevron-right admin-page-arrow"></i>
+                <Link key={page.key} to={page.link || `/admin/pages/${page.key}`} className="as-page-tile">
+                  <span className="as-page-ico"><i className={`fa-solid ${page.icon}`}></i></span>
+                  <span className="as-page-text">
+                    <strong>{page.label}</strong>
+                    <small>{page.link ? 'Logo and colours' : dbPage ? `Updated ${new Date(dbPage.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Not edited yet'}</small>
+                  </span>
+                  <i className="fa-solid fa-chevron-right as-page-arrow"></i>
                 </Link>
               );
             })}
           </div>
-
-          {/* Info */}
-          <div className="admin-info-box">
-            <i className="fa-solid fa-circle-info"></i>
-            <div>
-              <strong>How it works:</strong> Click any page above to edit its content — text, photos, and all sections. Changes are saved automatically and reflect on the live website immediately.
-            </div>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );

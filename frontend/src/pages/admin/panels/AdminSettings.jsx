@@ -12,12 +12,15 @@ export default function AdminSettings() {
   const [savingMargin, setSavingMargin] = useState(false);
   const [marginMsg, setMarginMsg] = useState('');
 
+  const isSuper = admin?.role === 'super-admin';
+
   useEffect(() => {
+    if (!isSuper) return;
     getAdminSettings().then(res => {
       const pm = res.settings?.find(s => s.key === 'profitMargin');
       if (pm) setProfitMargin(pm.value);
     }).catch(err => console.error('Failed to load settings:', err));
-  }, []);
+  }, [isSuper]);
 
   const handleSaveMargin = async () => {
     setSavingMargin(true);
@@ -26,7 +29,7 @@ export default function AdminSettings() {
       await updateAdminSetting({ key: 'profitMargin', value: parseFloat(profitMargin) });
       setMarginMsg('✅ Profit margin updated successfully!');
     } catch (err) {
-      setMarginMsg(`❌ Failed to update margin.`);
+      setMarginMsg(`❌ ${err.message || 'Failed to update margin.'}`);
     } finally {
       setSavingMargin(false);
       setTimeout(() => setMarginMsg(''), 3000);
@@ -54,7 +57,7 @@ export default function AdminSettings() {
 
   return (
     <div className="admin-panel-content">
-      <h2 className="admin-editor-title"><i className="fa-solid fa-gear"></i> Admin Settings</h2>
+      <h2 className="admin-editor-title">Settings</h2>
 
       {/* Profile Info */}
       <div className="admin-settings-card">
@@ -64,7 +67,7 @@ export default function AdminSettings() {
           <div>
             <div className="admin-profile-name">{admin?.name}</div>
             <div className="admin-profile-email">{admin?.email}</div>
-            <span className="admin-status-badge" style={{ background: '#3C929018', color: '#3C9290' }}>{admin?.role}</span>
+            <span className="as-pill as-pill-blue" style={{ marginTop: 6 }}>{{ 'super-admin': 'Super admin', 'branch-manager': 'Branch manager', 'customs-officer': 'Customs officer', 'delivery-agent': 'Delivery agent' }[admin?.role] || admin?.role}</span>
           </div>
         </div>
       </div>
@@ -98,8 +101,8 @@ export default function AdminSettings() {
         </form>
       </div>
 
-      {/* Global Application Settings */}
-      <div className="admin-settings-card">
+      {/* Global Application Settings (super admin only) */}
+      {isSuper && <div className="admin-settings-card">
         <h4><i className="fa-solid fa-sliders"></i> System Pricing Settings</h4>
         {marginMsg && <div className={`admin-save-msg ${marginMsg.startsWith('✅') ? 'success' : 'error'}`} style={{ marginBottom: '1rem' }}>{marginMsg}</div>}
         <div className="admin-field">
@@ -111,6 +114,7 @@ export default function AdminSettings() {
               value={profitMargin ?? ''}
               onChange={e => setProfitMargin(e.target.value)}
               min="0"
+              max="100"
               step="0.5"
               style={{ maxWidth: '200px' }}
             />
@@ -118,11 +122,11 @@ export default function AdminSettings() {
               {savingMargin ? 'Saving...' : 'Save Margin'}
             </button>
           </div>
-          <p style={{ fontSize: '0.8rem', color: '#7091A8', marginTop: '0.5rem' }}>
-            This percentage is automatically added to the base rate of DHL, UPS, and SELF services in the public calculator.
+          <p style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.5rem' }}>
+            This percentage is added to the base rate of every international service (0–100%).
           </p>
         </div>
-      </div>
+      </div>}
 
       {/* Business & Support Details */}
       <div className="admin-settings-card">

@@ -74,10 +74,11 @@ export default function Footer() {
               GSTIN: <strong style={{ color: '#FFFFFF' }}>37BOPPS1122H1ZS</strong>
             </div>
             <div className="footer-social-icons-row">
-              <a href="https://wa.me/919059949365" className="social-brand-btn wa" aria-label="WhatsApp"><i className="fa-brands fa-whatsapp"></i></a>
-              <a href="#" className="social-brand-btn fb" aria-label="Facebook"><i className="fa-brands fa-facebook-f"></i></a>
-              <a href="#" className="social-brand-btn ig" aria-label="Instagram"><i className="fa-brands fa-instagram"></i></a>
-              <a href="#" className="social-brand-btn x" aria-label="X"><i className="fa-brands fa-x-twitter"></i></a>
+              <a href="https://wa.me/919059949365" target="_blank" rel="noopener noreferrer" className="social-brand-btn wa" aria-label="WhatsApp"><i className="fa-brands fa-whatsapp"></i></a>
+              {/* Facebook / Instagram / X appear once their page addresses are added in the website settings (VITE_SOCIAL_*) */}
+              {import.meta.env.VITE_SOCIAL_FACEBOOK && <a href={import.meta.env.VITE_SOCIAL_FACEBOOK} target="_blank" rel="noopener noreferrer" className="social-brand-btn fb" aria-label="Facebook"><i className="fa-brands fa-facebook-f"></i></a>}
+              {import.meta.env.VITE_SOCIAL_INSTAGRAM && <a href={import.meta.env.VITE_SOCIAL_INSTAGRAM} target="_blank" rel="noopener noreferrer" className="social-brand-btn ig" aria-label="Instagram"><i className="fa-brands fa-instagram"></i></a>}
+              {import.meta.env.VITE_SOCIAL_X && <a href={import.meta.env.VITE_SOCIAL_X} target="_blank" rel="noopener noreferrer" className="social-brand-btn x" aria-label="X"><i className="fa-brands fa-x-twitter"></i></a>}
             </div>
           </div>
 

@@ -55,7 +55,7 @@ export default function VendorAPI() {
 
     try {
       await api.delete(`/vendor/api-keys/${keyId}`);
-      setKeys(keys.filter(k => k._id !== keyId && k.key !== keyId));
+      setKeys(keys.filter(k => k._id !== keyId));
       setMessage({ type: 'success', text: 'API key revoked successfully.' });
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Failed to revoke key.' });
@@ -169,7 +169,7 @@ export default function VendorAPI() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 {keys.map((k) => (
-                  <div key={k._id || k.key} style={{ padding: '1rem', border: '1px solid #E2E8F0', borderRadius: '8px', background: '#FAFAFA' }}>
+                  <div key={k._id} style={{ padding: '1rem', border: '1px solid #E2E8F0', borderRadius: '8px', background: '#FAFAFA' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
                       <div>
                         <strong style={{ fontSize: '0.95rem', color: '#0F172A' }}>{k.name}</strong>
@@ -178,7 +178,7 @@ export default function VendorAPI() {
                         </div>
                       </div>
                       <button 
-                        onClick={() => handleDeleteKey(k._id || k.key)}
+                        onClick={() => handleDeleteKey(k._id)}
                         title="Revoke API key"
                         style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', padding: '0.3rem 0.5rem', borderRadius: '4px', fontSize: '0.88rem' }}
                       >
@@ -188,15 +188,18 @@ export default function VendorAPI() {
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#fff', border: '1px solid #CBD5E1', borderRadius: '6px', padding: '0.4rem 0.75rem' }}>
                       <code style={{ fontSize: '0.85rem', color: '#0284C7', flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {k.key}
+                        {k.key || k.preview}
                       </code>
-                      <button 
-                        onClick={() => copyToClipboard(k.key)}
-                        style={{ background: copiedKey === k.key ? '#10B981' : '#F1F5F9', color: copiedKey === k.key ? '#fff' : '#334155', border: 'none', borderRadius: '4px', padding: '0.25rem 0.6rem', fontSize: '0.78rem', cursor: 'pointer', fontWeight: '600', transition: 'all 0.2s ease' }}
-                      >
-                        {copiedKey === k.key ? 'Copied' : 'Copy'}
-                      </button>
+                      {k.key ? (
+                        <button
+                          onClick={() => copyToClipboard(k.key)}
+                          style={{ background: copiedKey === k.key ? '#10B981' : '#F1F5F9', color: copiedKey === k.key ? '#fff' : '#334155', border: 'none', borderRadius: '4px', padding: '0.25rem 0.6rem', fontSize: '0.78rem', cursor: 'pointer', fontWeight: '600' }}
+                        >
+                          {copiedKey === k.key ? 'Copied' : 'Copy'}
+                        </button>
+                      ) : null}
                     </div>
+                    {k.key && <p style={{ margin: '0.4rem 0 0', fontSize: '0.78rem', color: '#B45309' }}>Copy this key now. For safety it won't be shown again.</p>}
                   </div>
                 ))}
               </div>

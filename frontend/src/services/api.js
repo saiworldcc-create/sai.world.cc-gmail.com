@@ -17,6 +17,15 @@ const resolveBaseUrl = () => {
   return envUrl;
 };
 
+// Live-update (socket.io) server: same host as the API, without the /api/v1 path
+export const socketOrigin = () => {
+  try {
+    return new URL(resolveBaseUrl(), window.location.href).origin;
+  } catch (e) {
+    return window.location.origin;
+  }
+};
+
 const api = axios.create({
   baseURL: resolveBaseUrl(),
   timeout: 15000,
@@ -29,12 +38,12 @@ api.interceptors.request.use((config) => {
   const userToken = localStorage.getItem('userToken');
   const isAdminRoute = window.location.pathname.startsWith('/admin');
   
+  // Staff login only on admin pages, customer/driver login everywhere else (never mixed:
+  // otherwise a booking made on the website in the office browser was linked to the admin)
   if (isAdminRoute && adminToken) {
     config.headers.Authorization = `Bearer ${adminToken}`;
   } else if (!isAdminRoute && userToken) {
     config.headers.Authorization = `Bearer ${userToken}`;
-  } else if (adminToken) {
-    config.headers.Authorization = `Bearer ${adminToken}`;
   }
   return config;
 });
@@ -52,6 +61,8 @@ api.interceptors.response.use(
       } else {
         localStorage.removeItem('userToken');
         localStorage.removeItem('userInfo');
+        // Tell the app the login has expired, so it stops showing the customer as signed in
+        window.dispatchEvent(new Event('sai:session-expired'));
         const path = window.location.pathname;
         if (path.startsWith('/vendor') && path !== '/vendor/login') {
           window.location.href = '/vendor/login';
@@ -67,7 +78,9 @@ api.interceptors.response.use(
       error.response?.data?.errors?.[0]?.msg ||
       error.message ||
       'Something went wrong.';
-    return Promise.reject(new Error(message));
+    const err = new Error(message);
+    err.status = error.response?.status || 0; // 0 = no answer (offline / server asleep)
+    return Promise.reject(err);
   }
 );
 
@@ -78,8 +91,19 @@ export const uploadTrackingDocument = (awb, data) => api.put(`/tracking/document
 export const getAdminShipments = () => api.get('/admin/shipments');
 export const getDeliveryPartners = () => api.get('/admin/delivery-partners');
 export const assignShipmentToDriver = (id, driverId) => api.put(`/admin/shipments/${id}/assign`, { driverId });
+export const assignBookingToDriver = (id, driverId) => api.put(`/bookings/${id}/assign`, { driverId: driverId || null });
 
-export const createMockShipment = (data) => api.post('/admin/shipments', data);
+export const createMockShipment = (data) => api.post('/admin/shipments', data, { timeout: 60000 });
+// Shipping label PDF (staff login needed, so it is fetched with the token and opened from memory)
+export const openShippingLabel = async (awb) => {
+  const w = window.open('', '_blank');
+  const blob = await api.get(`/pdf/awb/${encodeURIComponent(awb)}`, { responseType: 'blob' });
+  const url = URL.createObjectURL(blob);
+  if (w) w.location.href = url; else window.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+export const generateEnterpriseAwb = (data) => api.post('/enterprise/awb/generate', data);
+export const lookupCustomerPhone = (phone) => api.get('/admin/lookup-phone', { params: { phone } });
 export const updateShipment = (awb, data) => api.put(`/admin/shipments/${encodeURIComponent(awb)}`, data);
 
 export const createBooking = (data) => api.post('/bookings', data);
@@ -87,6 +111,8 @@ export const sendBookingInvoice = (data) => api.post('/bookings/email-invoice', 
 export const userLogin = (data) => api.post('/users/login', data);
 export const userRegister = (data) => api.post('/users/register', data);
 export const googleLogin = (token) => api.post('/users/google', { token });
+export const requestPasswordReset = (email) => api.post('/users/forgot-password', { email });
+export const resetPassword = (data) => api.post('/users/reset-password', data);
 export const getUserMe = () => api.get('/users/me');
 export const getUserShipments = () => api.get('/users/shipments');
 export const sendContact = (data) => api.post('/contact', data);
@@ -98,6 +124,11 @@ export const updateAdminSetting = (data) => api.post('/admin/settings', data);
 export const getRates = (country) => api.get('/rates', { params: country ? { country } : {} });
 export const calculateRates = (data) => api.post('/rates/calculate', data);
 export const getCountries = () => api.get('/rates/countries');
+export const calculateDomesticRates = (data) => api.post('/rates/domestic/calculate', data);
+export const getMyBookings = () => api.get('/users/shipments');
+export const updateMyProfile = (data) => api.put('/users/me', data);
+export const addMyAddress = (data) => api.post('/users/me/addresses', data);
+export const deleteMyAddress = (id) => api.delete(`/users/me/addresses/${encodeURIComponent(id)}`);
 export const getPageContent = (page) => api.get(`/content/${page}`);
 
 // Admin Contact Messages endpoints
@@ -121,6 +152,7 @@ export const getAdminNotifications = () => api.get('/admin/notifications');
 export const markNotificationsRead = () => api.put('/admin/notifications/mark-read');
 export const updateAdminStaff = (id, data) => api.put(`/admin/staff/${id}`, data);
 export const deleteAdminStaff = (id) => api.delete(`/admin/staff/${id}`);
+export const setAdminStaffActive = (id, isActive) => api.patch(`/admin/staff/${id}/active`, { isActive });
 
 // ─── Admin Rate Upload ────────────────────────────────────────────────────────
 export const uploadRateFile = (carrier, formData) => {
@@ -194,15 +226,9 @@ export default api;
 
 // --- Delivery Boy App ---
 export const getDeliveryTasks = () => api.get('/delivery/tasks');
-export const updateDeliveryStatus = (awb, data) =>
-  api.put(`/delivery/status/${encodeURIComponent(awb)}`, data)
-     .catch(() => api.put(`/delivery/tasks/${encodeURIComponent(awb)}/status`, data));
-export const updateLiveLocation = (data) =>
-  api.post('/delivery/live-location', data)
-     .catch(() => api.post('/delivery/location', data));
+// One address each (no silent second try, which could save the same update twice)
+export const updateDeliveryStatus = (awb, data) => api.put(`/delivery/status/${encodeURIComponent(awb)}`, data);
+export const updateLiveLocation = (data) => api.post('/delivery/live-location', data);
 export const uploadPOD = (awb, fileData) =>
-  api.post(`/delivery/tasks/${encodeURIComponent(awb)}/upload-pod`, fileData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }).catch(() => api.post(`/delivery/pod/${encodeURIComponent(awb)}/upload`, fileData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }));
+  api.post(`/delivery/tasks/${encodeURIComponent(awb)}/upload-pod`, fileData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
+export const acceptDeliveryJob = (awb) => api.post(`/delivery/tasks/${encodeURIComponent(awb)}/accept`);

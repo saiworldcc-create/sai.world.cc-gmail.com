@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import usePageContent from '../../hooks/usePageContent';
-import { createBooking, sendBookingInvoice } from '../../services/api';
+import { createBooking } from '../../services/api';
 import { useUser } from '../../context/UserContext';
 import { COUNTRIES } from '../../constants/countries';
 import SearchableSelect from '../../components/common/SearchableSelect';
@@ -11,9 +11,16 @@ export default function BookPickupPage() {
   const hero = content.hero || {};
   const { user, isAuth, openAuthModal } = useUser();
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = location.state?.prefill || null;
 
-  const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState({
+  // Keep the half-filled form if the customer logs in or reloads the page (saved only in this browser tab)
+  const DRAFT_KEY = 'sai_book_pickup_draft';
+  const savedDraft = (() => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; } })();
+  const weightBand = (kg) => (!(kg > 0) ? null : kg < 2 ? 'Under 2 kg' : kg <= 5 ? '2 - 5 kg' : kg <= 10 ? '5 - 10 kg' : kg <= 20 ? '10 - 20 kg' : kg <= 50 ? '20 - 50 kg' : 'Above 50 kg');
+
+  const [currentStep, setCurrentStep] = useState(savedDraft?.step || 1);
+  const [formData, setFormData] = useState(() => ({
     senderName: '',
     senderCountryCode: '+91',
     senderPhone: '',
@@ -33,10 +40,24 @@ export default function BookPickupPage() {
     receiverName: '',
     receiverCountryCode: '+1',
     receiverPhone: '',
+    receiverAddress: '',
     itemCategory: 'NRI Food & Pickles',
-    estimatedWeight: '5–10 kg',
-    specialInstructions: ''
-  });
+    estimatedWeight: '5 - 10 kg',
+    specialInstructions: '',
+    branchZone: 'Kadapa Head Office (Co-operative Colony)',
+    ...(savedDraft?.form || {}),
+    // From the price calculator: country, weight, chosen service and its price
+    ...(prefill ? {
+      destCountry: prefill.destination || 'USA',
+      estimatedWeight: weightBand(Number(prefill.actualWeight || prefill.weight)) || '5 - 10 kg',
+      serviceBrand: prefill.serviceBrand || '',
+      quotedPrice: Number(prefill.estimatedCost) || undefined,
+    } : {}),
+  }));
+
+  useEffect(() => {
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form: formData, step: currentStep })); } catch { /* storage full or blocked */ }
+  }, [formData, currentStep]);
 
   const [loading, setLoading] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -190,8 +211,8 @@ export default function BookPickupPage() {
       openAuthModal();
       return;
     }
-    if (!formData.destCountry || !formData.receiverName.trim() || !formData.receiverPhone.trim()) {
-      setError('Please enter Destination Country, Receiver Name, and Receiver Contact Number.');
+    if (!formData.destCountry || !formData.receiverName.trim() || !formData.receiverPhone.trim() || formData.receiverAddress.trim().length < 8) {
+      setError('Please enter the destination country, receiver name, phone number and full delivery address.');
       return;
     }
     const cleanPhone = formData.receiverPhone.replace(/\D/g, '');
@@ -224,6 +245,8 @@ export default function BookPickupPage() {
     
     // Construct payload for API
     const payload = { ...formData };
+    payload.receiverPhone = `${formData.receiverCountryCode} ${formData.receiverPhone}`;
+    payload.receiverAddress = formData.receiverAddress.trim();
     // Combine separated address fields into one string for the backend
     payload.senderAddress = `${formData.senderDoorNo}, ${formData.senderStreet}, ${formData.senderCity} - ${formData.senderPincode}`;
     
@@ -237,6 +260,7 @@ export default function BookPickupPage() {
     try {
       const res = await createBooking(payload);
       setConfirmedBooking(res.data);
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       // If user is logged in, backend auto-sends invoice to their email
       if (user?.email) {
         setEmailAddress(user.email);
@@ -248,18 +272,8 @@ export default function BookPickupPage() {
         setEmailSending(false);
       }
     } catch (err) {
-      // Fallback AWB in case backend has a temporary connection glitch
-      const fallbackAwb = `SAI-${Math.floor(10000 + Math.random() * 90000)}-${(formData.destCountry || 'EXP').substring(0, 3).toUpperCase()}`;
-      setConfirmedBooking({
-        awb: fallbackAwb,
-        senderName: formData.senderName,
-        senderPhone: formData.senderPhone,
-        branchZone: formData.branchZone,
-        destCountry: formData.destCountry
-      });
-      setEmailAddress('');
-      setEmailSent(false);
-      setEmailSending(false);
+      // Never show a made-up AWB: nothing was saved, so tell the customer plainly and keep their details
+      setError(`${err.message || 'We could not save your booking.'} Your details are kept, so please try again, or call / WhatsApp us on 90599 49365 to book.`);
     } finally {
       setLoading(false);
     }
@@ -394,6 +408,17 @@ export default function BookPickupPage() {
                       </div>
                     </div>
                   </div>
+
+                  {!user?.email && (
+                    <div className="form-group-item">
+                      <label className="form-label-title" htmlFor="sender-email">
+                        <i className="fa-solid fa-envelope" style={{ color: 'var(--accent-teal)' }}></i> Email (optional)
+                      </label>
+                      <input type="email" id="sender-email" className="form-input-field" autoComplete="email" placeholder="you@example.com"
+                        value={formData.senderEmail || ''} onChange={(e) => updateField('senderEmail', e.target.value)} />
+                      <small style={{ color: 'var(--text-slate-muted)' }}>We email your booking confirmation and AWB here.</small>
+                    </div>
+                  )}
 
                   <div className="form-row-two">
                     <div className="form-group-item">
@@ -641,6 +666,23 @@ export default function BookPickupPage() {
                     </div>
                   </div>
 
+                  <div className="form-group-item">
+                    <label className="form-label-title" htmlFor="receiver-address">
+                      <i className="fa-solid fa-location-dot" style={{ color: 'var(--accent-teal)' }}></i> Delivery Address *
+                    </label>
+                    <textarea
+                      id="receiver-address"
+                      className="form-input-field"
+                      rows="2"
+                      maxLength={500}
+                      placeholder="House / flat, street, city, ZIP or postcode"
+                      value={formData.receiverAddress}
+                      onChange={(e) => updateField('receiverAddress', e.target.value)}
+                      required
+                      style={{ resize: 'vertical' }}
+                    />
+                  </div>
+
                   <div className="form-row-two">
                     <div className="form-group-item">
                       <label className="form-label-title" htmlFor="est-weight">
@@ -715,6 +757,7 @@ export default function BookPickupPage() {
                         <div style={{ fontSize: '0.92rem', color: 'var(--text-slate-dark)', lineHeight: 1.6 }}>
                           <strong>{formData.receiverName}</strong> ({formData.destCountry})<br />
                           Contact: {formData.receiverCountryCode} {formData.receiverPhone}<br />
+                          {formData.receiverAddress && <>{formData.receiverAddress}<br /></>}
                           <span style={{ color: 'var(--accent-teal)' }}>Category:</span> {formData.itemCategory}<br />
                           <span style={{ color: 'var(--accent-teal)' }}>Estimated Weight:</span> {formData.estimatedWeight}<br />
                           <span style={{ color: '#27AE60' }}>Packaging:</span> Free 5-Ply Export Box + Vacuum Sealing<br />
@@ -789,42 +832,13 @@ export default function BookPickupPage() {
               <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#F0FDF4', color: '#166534', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #BBF7D0' }}>
                 <i className="fa-solid fa-check-circle"></i> Invoice PDF automatically sent to <strong>{user.email}</strong>
               </div>
-            ) : !emailSent ? (
-              /* Guest user: show email input */
-              <div className="no-print" style={{ marginTop: '1.5rem', background: '#F8FAFC', padding: '1rem', borderRadius: '8px', border: '1px solid #E2E8F0', textAlign: 'left' }}>
-                <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#4A6B82', fontWeight: 600 }}>
-                  <i className="fa-solid fa-envelope" style={{ color: 'var(--accent-teal)' }}></i> Get Invoice PDF via Email:
-                </p>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input 
-                    type="email" 
-                    placeholder="Enter your email address" 
-                    value={emailAddress}
-                    onChange={(e) => setEmailAddress(e.target.value)}
-                    style={{ flex: 1, padding: '0.6rem', border: '1px solid #CBD5E1', borderRadius: '4px', fontSize: '0.9rem', outline: 'none', background: '#FFFFFF', color: '#0F172A' }}
-                  />
-                  <button 
-                    disabled={emailSending || !emailAddress.includes('@')}
-                    onClick={async () => {
-                      setEmailSending(true);
-                      try {
-                        await sendBookingInvoice({ awb: confirmedBooking.awb, email: emailAddress });
-                        setEmailSent(true);
-                      } catch (err) {
-                        alert(err.message || 'Failed to send email. Please try again.');
-                        setEmailSending(false);
-                      }
-                    }}
-                    className="btn btn-teal btn-sm"
-                    style={{ padding: '0 1rem' }}
-                  >
-                    {emailSending ? <><i className="fa-solid fa-spinner fa-spin"></i> Sending...</> : 'Send PDF'}
-                  </button>
-                </div>
+            ) : formData.senderEmail ? (
+              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#F0FDF4', color: '#166534', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #BBF7D0' }}>
+                <i className="fa-solid fa-check-circle"></i> Confirmation and invoice sent to <strong>{formData.senderEmail}</strong>
               </div>
             ) : (
-              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#F0FDF4', color: '#166534', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #BBF7D0' }}>
-                <i className="fa-solid fa-check-circle"></i> Invoice PDF sent successfully to {emailAddress}!
+              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#FFFBEB', color: '#92400E', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #FDE68A' }}>
+                <i className="fa-solid fa-circle-info"></i> Please save your AWB number <strong>{confirmedBooking.awb}</strong> (take a screenshot, or send it to yourself on WhatsApp below).
               </div>
             )}
 

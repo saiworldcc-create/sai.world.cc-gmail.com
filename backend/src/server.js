@@ -38,6 +38,8 @@ const geoRoutes = require('./routes/geo.routes'); // Free Geo Service
 require('./workers/logisticsWorker');
 
 const app = express();
+// Render sits in front of the app: use its real client address (needed for login-attempt limits)
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Initialize Socket.io
@@ -49,15 +51,28 @@ const PORT = process.env.PORT || 5000;
 app.use(helmet({
   crossOriginEmbedderPolicy: false, // allow iframe embeds for maps
 }));
+// Only Sai's own websites (and local development) may call this API from a browser.
+// Add other site addresses on Render with CORS_ORIGIN=https://a.com,https://b.com
+const ALLOWED_ORIGINS = new Set([
+  'https://saiexpresscourier.com', 'https://www.saiexpresscourier.com',
+  'https://saiinternationalcouriers.com', 'https://www.saiinternationalcouriers.com',
+  ...String(process.env.CORS_ORIGIN || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean),
+]);
+const isDevOrigin = (o) => process.env.NODE_ENV !== 'production'
+  && /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(o);
+const isSaiPreview = (o) => /^https:\/\/[a-z0-9-]*sai[a-z0-9-]*\.pages\.dev$/.test(o); // Cloudflare Pages previews
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin or any local network / localhost device
-    return callback(null, true);
+    // No origin = phone apps, server-to-server calls, curl: allowed (they carry their own login token)
+    if (!origin || ALLOWED_ORIGINS.has(origin) || isDevOrigin(origin) || isSaiPreview(origin)) return callback(null, true);
+    return callback(null, false);
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
-  credentials: true,
+  credentials: false, // logins use a token header, not cookies
 }));
+// Counter bookings carry KYC and parcel photos: allow a bigger body on that one route only
+app.use('/api/v1/admin/shipments', express.json({ limit: '25mb' }));
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -74,11 +89,8 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     service: 'Sai International Couriers API',
     version: '2.0.0',
-    database: {
-      status: isDbConnected ? 'connected' : 'disconnected',
-      databaseName: mongoose.connection.name || 'N/A',
-      host: mongoose.connection.host || 'N/A'
-    },
+    // No database name or host here: this page is public
+    database: { status: isDbConnected ? 'connected' : 'disconnected' },
     timestamp: new Date().toISOString(),
   });
 });
@@ -132,34 +144,42 @@ const { verifySMTP } = require('./services/emailService');
 
 connectDB().then(async () => {
   verifySMTP();
-  
-  // Auto-seed demo customer & driver accounts if not present
+
+  // Security: staff passwords used to be kept in readable form ("displayPassword").
+  // Wipe any that are still stored. Real passwords stay hashed in "password".
   try {
+    const Admin = require('./models/Admin');
+    const wiped = await Admin.collection.updateMany({ displayPassword: { $exists: true } }, { $unset: { displayPassword: '' } });
+    if (wiped.modifiedCount) console.log(`🔒 Removed readable passwords from ${wiped.modifiedCount} staff account(s)`);
+  } catch (e) {
+    console.error('Could not clean stored staff passwords:', e.message);
+  }
+  
+  // Security: demo logins with published passwords are no longer created.
+  // If an old demo login still has its published password, lock the demo customer and warn about the rest.
+  try {
+    const bcrypt = require('bcryptjs');
+    const crypto = require('crypto');
     const User = require('./models/User');
-    let cust = await User.findOne({ email: 'customer@sai.com' });
-    if (!cust) {
-      await User.create({
-        name: 'S. Venkata Raman',
-        email: 'customer@sai.com',
-        password: 'Customer@2026',
-        phone: '+91 90599 49365',
-        role: 'customer'
-      });
-      console.log('✅ Auto-seeded demo customer account: customer@sai.com');
+    const Admin = require('./models/Admin');
+    const demoCustomer = await User.findOne({ email: 'customer@sai.com' }).select('+password');
+    if (demoCustomer?.password && await bcrypt.compare('Customer@2026', demoCustomer.password)) {
+      demoCustomer.password = crypto.randomBytes(24).toString('hex');
+      await demoCustomer.save();
+      console.warn('🔒 Locked demo customer login customer@sai.com (its password was public).');
     }
-    let drv = await User.findOne({ email: 'driver@sai.com' });
-    if (!drv) {
-      await User.create({
-        name: 'Ramesh Naidu (Express Executive)',
-        email: 'driver@sai.com',
-        password: 'Driver@2026',
-        phone: '+91 90008 67874',
-        role: 'delivery'
-      });
-      console.log('✅ Auto-seeded demo driver account: driver@sai.com');
+    const driver = await User.findOne({ email: 'driver@sai.com' }).select('+password');
+    if (driver?.password && await bcrypt.compare('Driver@2026', driver.password)) {
+      console.warn('⚠️  driver@sai.com still uses the old public password — change it now.');
     }
-  } catch (seedErr) {
-    console.error('Demo account seed check note:', seedErr.message);
+    const admins = await Admin.find({}).select('+password email');
+    for (const a of admins) {
+      if (a.password && await bcrypt.compare('SaiAdmin@2026', a.password)) {
+        console.warn(`⚠️  Admin ${a.email} still uses the old public password — change it in Settings now.`);
+      }
+    }
+  } catch (checkErr) {
+    console.error('Default-password check failed:', checkErr.message);
   }
 
   server.listen(PORT, () => {
@@ -171,6 +191,3 @@ connectDB().then(async () => {
   });
 });
 
-// Trigger nodemon
-
-// Trigger nodemon for Phase 2

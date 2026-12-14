@@ -47,6 +47,11 @@ export const APPLE_PALETTES = {
     shadow: '0 8px 22px rgba(0, 166, 153, 0.45)',
     border: 'rgba(255, 255, 255, 0.35)'
   },
+  light: {
+    bg: 'linear-gradient(180deg, #FFFFFF 0%, #EEF2F8 100%)',
+    shadow: '0 4px 12px rgba(15, 23, 42, 0.10)',
+    border: '#E3E8F0'
+  },
   dark: {
     bg: 'linear-gradient(180deg, #3A3A3C 0%, #1C1C1E 100%)',
     shadow: '0 8px 22px rgba(0, 0, 0, 0.6)',

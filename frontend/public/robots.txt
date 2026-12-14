@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /delivery
+Disallow: /vendor
+Disallow: /dashboard
+Sitemap: https://saiexpresscourier.com/sitemap.xml

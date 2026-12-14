@@ -26,26 +26,27 @@ exports.getRevenueAnalytics = async (req, res) => {
       { $sort: { '_id': 1 } }
     ]);
 
-    const formattedData = revenueData.map(item => ({
-      date: item._id,
-      revenue: item.revenue
-    }));
+    // Courier money: paid online, or cash / UPI collected at pickup or at the counter
+    const Booking = require('../models/Booking');
+    const courierData = await Booking.aggregate([
+      { $match: { createdAt: { $gte: thirtyDaysAgo }, status: { $ne: 'Cancelled' } } },
+      { $project: {
+          day: { $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$pickupDetails.recordedAt', '$createdAt'] }, timezone: 'Asia/Kolkata' } },
+          amount: { $cond: [
+            { $gt: [{ $ifNull: ['$paymentAmount', 0] }, 0] }, '$paymentAmount',
+            { $cond: [{ $in: ['$pickupDetails.paymentMethod', ['cash', 'upi']] }, { $ifNull: ['$pickupDetails.amount', 0] }, 0] },
+          ] },
+      } },
+      { $match: { amount: { $gt: 0 } } },
+      { $group: { _id: '$day', courier: { $sum: '$amount' } } },
+    ]);
 
-    // If there's no data, let's supply some realistic mock data for the enterprise demo
-    if (formattedData.length === 0) {
-      const mockData = [];
-      let currentAmount = 5000;
-      for(let i=30; i>=0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        currentAmount += Math.floor(Math.random() * 2000) - 500; // random walk
-        mockData.push({
-          date: d.toISOString().split('T')[0],
-          revenue: currentAmount > 0 ? currentAmount : 1000
-        });
-      }
-      return res.json({ success: true, data: mockData, isMock: true });
-    }
+    const byDay = {};
+    revenueData.forEach(r => { byDay[r._id] = { date: r._id, shop: r.revenue, courier: 0 }; });
+    courierData.forEach(c => { byDay[c._id] = { ...(byDay[c._id] || { date: c._id, shop: 0 }), courier: c.courier }; });
+    const formattedData = Object.values(byDay)
+      .map(d => ({ ...d, revenue: Math.round((d.shop || 0) + (d.courier || 0)) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
 
     res.json({ success: true, data: formattedData });
   } catch (err) {
@@ -66,19 +67,11 @@ exports.getShipmentAnalytics = async (req, res) => {
       }
     ]);
 
-    let formattedData = volumeData.map(item => ({
+    const formattedData = volumeData.map(item => ({
       name: item._id || 'Pending',
       value: item.count
     }));
 
-    if (formattedData.length === 0) {
-      formattedData = [
-        { name: 'In Transit', value: 450 },
-        { name: 'Delivered', value: 800 },
-        { name: 'Pending Pickup', value: 120 },
-        { name: 'Exception', value: 30 }
-      ];
-    }
 
     res.json({ success: true, data: formattedData });
   } catch (err) {

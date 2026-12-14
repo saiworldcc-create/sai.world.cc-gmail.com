@@ -564,7 +564,7 @@ export default function HelpCenterPage() {
 
                 <div>
                   <div style={{ color: '#94A3B8', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Support Email</div>
-                  <a href="mailto:info@sai-couriers.com" style={{ color: '#38BDF8', textDecoration: 'none' }}>info@sai-couriers.com</a>
+                  <a href="mailto:saiinternationalcouriers83@gmail.com" style={{ color: '#38BDF8', textDecoration: 'none' }}>saiinternationalcouriers83@gmail.com</a>
                 </div>
               </div>
             </div>

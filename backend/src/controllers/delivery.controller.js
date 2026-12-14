@@ -1,11 +1,18 @@
+const { istTime } = require('../utils/time');
 const Shipment = require('../models/Shipment');
 const Booking = require('../models/Booking');
 const EcomOrder = require('../models/EcomOrder');
 const Notification = require('../models/Notification');
-const { getIo } = require('../services/socketService');
+const { emitToAdmins, emitToTrack, broadcastRider } = require('../services/socketService');
+const { isCoord } = require('../services/liveTrip');
+const { priceForBooking } = require('../services/pricing');
 const paymentController = require('./payment.controller');
 const storageService = require('../services/storageService');
 const geoService = require('../services/geoService');
+
+// A shipment that the office assigned to a different driver can't be seen or changed by this driver
+const isOtherDriversJob = (shipment, userId) =>
+  Boolean(shipment && shipment.assignedTo && String(shipment.assignedTo) !== String(userId));
 
 exports.getTasks = async (req, res) => {
   try {
@@ -19,13 +26,22 @@ exports.getTasks = async (req, res) => {
       ]
     }).sort({ updatedAt: -1 }).lean();
 
-    const bookings = await Booking.find({
-      status: { $nin: ['Cancelled', 'Failed'] }
-    }).sort({ updatedAt: -1 }).limit(30).lean();
+    // AWBs the office has given to other drivers: hide their bookings and orders from this driver
+    const assigned = await Shipment.find({ assignedTo: { $exists: true } }).select('awb assignedTo').lean();
+    const takenByOthers = new Set(
+      assigned.filter(s => s.awb && isOtherDriversJob(s, driverId)).map(s => s.awb.toUpperCase())
+    );
+    const notTaken = (awb) => !awb || !takenByOthers.has(String(awb).toUpperCase());
 
-    const ecomOrders = await EcomOrder.find({
+    const bookings = (await Booking.find({
+      status: { $nin: ['Cancelled', 'Failed'] }
+    }).sort({ updatedAt: -1 }).limit(60).lean())
+      .filter(b => notTaken(b.awb) && !(b.assignedTo && String(b.assignedTo) !== String(driverId)))
+      .slice(0, 30);
+
+    const ecomOrders = (await EcomOrder.find({
       status: { $nin: ['cancelled'] }
-    }).sort({ updatedAt: -1 }).limit(30).lean();
+    }).sort({ updatedAt: -1 }).limit(60).lean()).filter(eo => notTaken(eo.orderNumber || String(eo._id))).slice(0, 30);
 
     const taskMap = new Map();
 
@@ -36,19 +52,35 @@ exports.getTasks = async (req, res) => {
           receiverPhone: s.receiverPhone || '', destination: s.destination || s.receiverAddress || 'Destination',
           sender: s.senderName || s.sender || 'Sai International Hub', senderPhone: s.senderPhone || '',
           senderAddress: s.senderAddress || s.origin || '', status: s.status || 'In Transit',
-          contents: s.contents || 'Express Parcel', updatedAt: s.updatedAt || s.createdAt || new Date(), source: 'shipment'
+          contents: s.contents || 'Express Parcel', updatedAt: s.updatedAt || s.createdAt || new Date(), source: 'shipment', assignedToMe: Boolean(s.assignedTo)
         });
       }
     });
 
     bookings.forEach(b => {
+      // A shipment record already exists for this booking: keep the booking's details on it
+      if (b.awb && taskMap.has(b.awb.toUpperCase())) {
+        const t = taskMap.get(b.awb.toUpperCase());
+        Object.assign(t, {
+          destCountry: b.destCountry || '', receiverPin: b.receiverPin || '', senderPin: b.senderPin || '',
+          serviceBrand: b.serviceBrand || '', quotedPrice: b.quotedPrice ?? null, pickupDetails: b.pickupDetails || null,
+          receiverPhone: t.receiverPhone || b.receiverPhone || '', senderPhone: t.senderPhone || b.senderPhone || '',
+          receiver: b.receiverName || t.receiver, sender: b.senderName || t.sender,
+          destination: (t.destination && t.destination !== 'Destination' ? t.destination : '') || [b.receiverAddress, b.destCountry].filter(Boolean).join(', ') || 'Destination', source: 'booking',
+        });
+        return;
+      }
       if (b.awb && !taskMap.has(b.awb.toUpperCase())) {
         taskMap.set(b.awb.toUpperCase(), {
           _id: b._id, awb: b.awb, receiver: b.receiverName || 'Recipient',
-          receiverPhone: b.receiverPhone || '', destination: [b.destCity, b.destCountry].filter(Boolean).join(', ') || b.destCountry || 'Destination Address',
+          receiverPhone: b.receiverPhone || '', destination: [b.receiverAddress, b.destCountry].filter(Boolean).join(', ') || 'Destination Address',
           sender: b.senderName || 'Sender', senderPhone: b.senderPhone || '',
           senderAddress: b.senderAddress || b.branchZone || '', status: b.status || 'Booking Confirmed',
-          contents: b.itemCategory || 'Courier Cargo', updatedAt: b.updatedAt || b.createdAt || new Date(), source: 'booking'
+          contents: b.itemCategory || 'Courier Cargo', updatedAt: b.updatedAt || b.createdAt || new Date(), source: 'booking',
+          // For re-pricing at the doorstep with the real rate engine
+          destCountry: b.destCountry || '', receiverPin: b.receiverPin || '', senderPin: b.senderPin || '',
+          serviceBrand: b.serviceBrand || '', quotedPrice: b.quotedPrice ?? null, pickupDetails: b.pickupDetails || null,
+          assignedToMe: Boolean(b.assignedTo)
         });
       }
     });
@@ -58,7 +90,7 @@ exports.getTasks = async (req, res) => {
       if (orderAwb && !taskMap.has(orderAwb.toUpperCase())) {
         const destStr = [eo.receiver?.address, eo.receiver?.city, eo.receiver?.country].filter(Boolean).join(', ') || 'Customer Address';
         let formattedStatus = 'Ready for Pickup';
-        if (eo.status === 'shipped') formattedStatus = 'In Transit';
+        if (eo.status === 'shipped') formattedStatus = /out for delivery/i.test(eo.notes || '') ? 'Out for Delivery' : 'In Transit';
         if (eo.status === 'delivered') formattedStatus = 'Delivered';
 
         taskMap.set(orderAwb.toUpperCase(), {
@@ -69,6 +101,26 @@ exports.getTasks = async (req, res) => {
           updatedAt: eo.updatedAt || eo.createdAt || new Date(), source: 'ecom'
         });
       }
+    });
+
+    // Jobs nobody has taken yet: show only the area. Phones and street addresses appear after "Take this job".
+    const myAwbs = new Set([
+      ...shipments.filter(s => s.assignedTo && String(s.assignedTo) === String(driverId)).map(s => String(s.awb).toUpperCase()),
+      ...bookings.filter(b => b.assignedTo && String(b.assignedTo) === String(driverId)).map(b => String(b.awb).toUpperCase()),
+    ]);
+    // Town only (last part of the address, without house or street); one-part addresses are hidden
+    const area = (addr) => {
+      const parts = String(addr || '').split(',').map(x => x.trim()).filter(Boolean);
+      return parts.length > 1 ? parts[parts.length - 1].replace(/^\d[\w/-]*\s+/, '') : '';
+    };
+    taskMap.forEach((t, key) => {
+      if (t.source === 'ecom' || myAwbs.has(key)) { t.open = false; t.assignedToMe = true; return; }
+      t.open = true;
+      t.assignedToMe = false;
+      t.senderPhone = '';
+      t.receiverPhone = '';
+      t.senderAddress = area(t.senderAddress);
+      t.destination = area(t.destination);
     });
 
     const unifiedTasks = Array.from(taskMap.values()).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -84,9 +136,36 @@ exports.handleStatusUpdate = async (req, res) => {
     const { status, location } = req.body;
     if (!status || !location) return res.status(400).json({ success: false, message: 'Status and location are required' });
 
+    if (typeof status !== 'string' || typeof location !== 'string' || status.length > 80 || location.length > 200) {
+      return res.status(400).json({ success: false, message: 'Status or location is not valid.' });
+    }
+
     const rawAwb = req.params.awb.trim().toUpperCase();
     let shipment = await Shipment.findOne({ awb: rawAwb });
-    const time = new Date().toLocaleString('en-US', { hour: 'numeric', minute: 'numeric', hour12: true });
+    if (isOtherDriversJob(shipment, req.user._id)) {
+      return res.status(403).json({ success: false, message: 'This job is assigned to another driver.' });
+    }
+    if (!shipment) {
+      const [hasBooking, hasOrder] = await Promise.all([
+        Booking.findOne({ awb: rawAwb }).select('_id assignedTo').lean(),
+        EcomOrder.findOne({ orderNumber: rawAwb }).select('_id').lean(),
+      ]);
+      if (hasBooking && hasBooking.assignedTo && String(hasBooking.assignedTo) !== String(req.user._id)) {
+        return res.status(403).json({ success: false, message: 'This pickup is assigned to another driver.' });
+      }
+      if (!hasBooking && !hasOrder) {
+        return res.status(404).json({ success: false, message: 'No booking or shipment found with this number.' });
+      }
+    }
+
+    // Map any driver status onto the booking's allowed statuses so the customer's history stays current
+    const sLower = status.toLowerCase();
+    const bookingStatus = sLower.includes('delivered') ? 'Delivered'
+      : sLower.includes('out for delivery') ? 'Out for Delivery'
+      : sLower.includes('transit') ? 'In Transit'
+      : sLower.includes('picked') ? 'Picked Up'
+      : null;
+    const time = istTime();
 
     if (shipment) {
       shipment.assignedTo = req.user._id;
@@ -99,25 +178,78 @@ exports.handleStatusUpdate = async (req, res) => {
       if (status.toLowerCase().includes('out for delivery')) shipment.stage = 4;
       if (status.toLowerCase().includes('delivered')) shipment.stage = 5;
       await shipment.save();
+      if (shipment.stage === 4 && !(shipment.destLocation && shipment.destLocation.lat)) locateDestination(shipment.awb, shipment.destination);
     } else {
       const booking = await Booking.findOne({ awb: rawAwb });
       if (booking) {
-        booking.status = status;
-        await booking.save();
+        if (bookingStatus) { booking.status = bookingStatus; await booking.save(); }
+        // Create the operations shipment record using the Shipment schema's field names
+        const pk = req.body.pickup || {};
+        const weighed = Number(pk.chargeableWeight) > 0 ? `${pk.chargeableWeight} kg` : (booking.estimatedWeight || 'TBD');
         shipment = await Shipment.create({
-          awb: rawAwb, senderName: booking.senderName, senderPhone: booking.senderPhone,
-          senderAddress: booking.senderAddress || booking.branchZone, receiverName: booking.receiverName,
-          receiverPhone: booking.receiverPhone, receiverAddress: [booking.destCity, booking.destCountry].filter(Boolean).join(', '),
-          destination: booking.destCountry, contents: booking.itemCategory, status: status, assignedTo: req.user._id,
-          stage: status.toLowerCase().includes('picked up') ? 2 : 3, history: [{ status, location, time, completed: true, active: true }]
-        }).catch(err => console.error('Auto create shipment error:', err));
+          awb: rawAwb,
+          sender: booking.senderName || 'Sender',
+          receiver: booking.receiverName || 'Receiver',
+          contents: booking.itemCategory || 'Parcel',
+          carrier: 'Sai International', // white-label: never the partner carrier
+          deadWeight: Number(pk.actualWeight) > 0 ? `${pk.actualWeight} kg` : (booking.estimatedWeight || 'TBD'),
+          volWeight: Number(pk.length) > 0 ? `${Math.round((pk.length * pk.width * pk.height) / 5000 * 10) / 10} kg` : 'TBD',
+          chargeableWeight: weighed,
+          origin: booking.senderAddress || booking.branchZone || 'Pickup address',
+          destination: booking.receiverAddress || booking.destCountry || 'Destination',
+          eta: 'To be confirmed',
+          status,
+          assignedTo: req.user._id,
+          stage: status.toLowerCase().includes('picked up') ? 2 : 3,
+          history: [{ status, location, time, completed: true, active: true }]
+        }).catch(err => { console.error('Auto create shipment error:', err.message); return null; });
       }
+    }
+
+    // A shipment already existed (2nd+ update): still move the customer's booking forward
+    if (bookingStatus) {
+      await Booking.updateOne({ awb: rawAwb }, { $set: { status: bookingStatus } })
+        .catch(err => console.error('Sync booking status error:', err));
+    }
+    // The driver who updates an open job takes it
+    await Booking.updateOne({ awb: rawAwb, $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] }, { $set: { assignedTo: req.user._id } }).catch(() => {});
+
+    // Save what the driver recorded at the doorstep (weight, service, amount, payment)
+    const p = req.body.pickup;
+    if (p && typeof p === 'object' && status.toLowerCase().includes('picked')) {
+      const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined; };
+      const allowedServices = ['Sai Exp', 'Sai Priority', 'dom-express', 'dom-standard'];
+      const details = {
+        actualWeight: num(p.actualWeight, 1000), length: num(p.length, 1000), width: num(p.width, 1000), height: num(p.height, 1000),
+        chargeableWeight: num(p.chargeableWeight, 1000),
+        serviceBrand: allowedServices.includes(p.serviceBrand) ? p.serviceBrand : undefined,
+        amount: num(p.amount, 10000000),
+        paymentMethod: ['upi', 'cash', 'later'].includes(p.paymentMethod) ? p.paymentMethod : undefined,
+        recordedAt: new Date(), recordedBy: req.user?.email || req.user?.name || String(req.user?._id || ''),
+      };
+      // The amount to collect is worked out by the server from the measured parcel, not taken from the phone
+      const bookingForPrice = await Booking.findOne({ awb: rawAwb }).select('destCountry senderPin receiverPin').lean();
+      const priced = await priceForBooking(bookingForPrice, details);
+      if (priced) {
+        if (details.amount !== undefined && Math.abs(details.amount - priced.amount) > 1) {
+          console.warn(`Pickup ${rawAwb}: phone sent ₹${details.amount}, server price is ₹${priced.amount}; using the server price.`);
+        }
+        details.amount = priced.amount;
+        details.chargeableWeight = priced.chargeableWeight;
+        details.priceSource = 'server';
+      } else {
+        details.priceSource = 'driver'; // price list has no rate for this route: the office should check it
+      }
+      await Booking.updateOne({ awb: rawAwb }, { $set: { pickupDetails: details } })
+        .catch(err => console.error('Save pickup details error:', err));
     }
 
     const ecomOrder = await EcomOrder.findOne({ orderNumber: rawAwb });
     if (ecomOrder) {
       if (status.toLowerCase().includes('delivered')) ecomOrder.status = 'delivered';
-      else if (status.toLowerCase().includes('picked up') || status.toLowerCase().includes('transit')) ecomOrder.status = 'shipped';
+      else if (/picked up|transit|out for delivery/i.test(status)) ecomOrder.status = 'shipped';
+      // Remember the driver's last step (e.g. "Out for Delivery") so the job keeps it after a refresh
+      ecomOrder.notes = `Driver: ${status}`.slice(0, 200);
       await ecomOrder.save();
     }
 
@@ -128,13 +260,11 @@ exports.handleStatusUpdate = async (req, res) => {
 
     const newNotif = await Notification.create({ title: notifTitle, message: notifMsg, type: isPickup ? 'pickup' : 'delivery', link: '/admin/shipments' }).catch(err => console.error('Failed to save notification:', err));
 
-    try {
-      const io = getIo();
-      if (io) {
-        if (newNotif) io.emit('new_notification', newNotif);
-        io.emit('pickup_confirmed', { awb: rawAwb, driverName, status, location, timestamp: new Date().toISOString() });
-      }
-    } catch (e) {}
+    // Staff only: these carry driver names, AWBs and places
+    if (newNotif) emitToAdmins('new_notification', newNotif);
+    emitToAdmins('pickup_confirmed', { awb: rawAwb, driverName, status, location, timestamp: new Date().toISOString() });
+    // Tracking pages open for this parcel refresh themselves (e.g. the live map appears on "Out for Delivery")
+    emitToTrack(rawAwb, 'status_changed', { status, stage: shipment ? shipment.stage : null });
 
     // Phase 7: Trigger Escrow Release if Delivered
     if (status.toLowerCase().includes('delivered')) {
@@ -150,19 +280,40 @@ exports.handleStatusUpdate = async (req, res) => {
 
 exports.handleLiveLocation = async (req, res) => {
   try {
-    const { lat, lng } = req.body;
-    if (!lat || !lng) return res.status(400).json({ success: false, message: 'Lat/Lng required' });
+    const lat = Number(req.body && req.body.lat);
+    const lng = Number(req.body && req.body.lng);
+    if (!isCoord(lat, 90) || !isCoord(lng, 180) || (lat === 0 && lng === 0)) {
+      return res.status(400).json({ success: false, message: 'A valid location is required.' });
+    }
+    const h = Number(req.body.heading);
+    const heading = req.body.heading != null && Number.isFinite(h) && h >= 0 && h <= 360 ? h : null;
+    const timestamp = new Date();
 
+    // Only the parcels this driver has out for delivery right now
+    const trips = await Shipment.find({ assignedTo: req.user._id, stage: 4 }).select('awb destLocation');
     await Shipment.updateMany(
       { assignedTo: req.user._id, stage: 4 },
-      { $set: { 'liveLocation.lat': lat, 'liveLocation.lng': lng, 'liveLocation.timestamp': new Date() } }
+      { $set: { 'liveLocation.lat': lat, 'liveLocation.lng': lng, 'liveLocation.heading': heading, 'liveLocation.timestamp': timestamp } }
     );
-    res.json({ success: true, message: 'Location updated' });
+    trips.forEach(t => broadcastRider(t, { lat, lng, heading, timestamp }));
+    res.json({ success: true, message: 'Location updated', trips: trips.length });
   } catch (err) {
     console.error('Live location update error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
+
+// Find the delivery address on the map (OpenStreetMap). Runs in the background; never blocks the driver.
+async function locateDestination(awb, address) {
+  try {
+    if (!address || address.length < 4) return;
+    const geo = await geoService.geocode(address);
+    if (!geo || geo.source === 'fallback_hq' || !Number.isFinite(geo.lat) || !Number.isFinite(geo.lng)) return;
+    await Shipment.updateOne({ awb }, { $set: { destLocation: { lat: geo.lat, lng: geo.lng, precise: geo.source === 'osm_nominatim' } } });
+  } catch (e) {
+    console.warn('Could not place delivery address on the map:', e.message);
+  }
+}
 
 exports.handlePodUpload = async (req, res) => {
   try {
@@ -170,6 +321,10 @@ exports.handlePodUpload = async (req, res) => {
     const rawAwb = req.params.awb.trim().toUpperCase();
 
     let shipment = await Shipment.findOne({ awb: rawAwb });
+    if (!shipment) return res.status(404).json({ success: false, message: 'No shipment found with this number.' });
+    if (isOtherDriversJob(shipment, req.user._id)) {
+      return res.status(403).json({ success: false, message: 'This job is assigned to another driver.' });
+    }
     if (shipment) {
       if (!shipment.pod) shipment.pod = {};
       if (signatureUrl) shipment.pod.signatureUrl = signatureUrl;
@@ -192,22 +347,17 @@ exports.handlePodImageUpload = async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded.' });
 
     const rawAwb = req.params.awb.trim().toUpperCase();
+    const existing = await Shipment.findOne({ awb: rawAwb });
+    if (!existing) return res.status(404).json({ success: false, message: 'No shipment found with this number.' });
+    if (isOtherDriversJob(existing, req.user._id)) {
+      return res.status(403).json({ success: false, message: 'This job is assigned to another driver.' });
+    }
     const result = await storageService.uploadFile(req.file.buffer, `pod_${rawAwb}_${Date.now()}.jpg`, 'pods', req.file.mimetype);
 
-    const shipment = await Shipment.findOneAndUpdate({ awb: rawAwb }, { 'pod.photoUrl': result.url, status: 'Delivered', stage: 5 }, { new: true });
+    // Only saves the photo. The driver app then sends "Delivered" (one history entry, booking updated too).
+    const shipment = await Shipment.findOneAndUpdate({ awb: rawAwb }, { $set: { 'pod.photoUrl': result.url, assignedTo: req.user._id } }, { new: true });
 
-    const driverName = req.user?.name || 'Delivery Executive';
-    const newNotif = await Notification.create({ title: `📸 POD Uploaded & Delivered - ${rawAwb}`, message: `Delivery Partner "${driverName}" uploaded POD photo for shipment ${rawAwb}.`, type: 'delivery', link: '/admin/shipments' }).catch(err => console.error(err));
-
-    try {
-      const io = getIo();
-      if (io && newNotif) io.emit('new_notification', newNotif);
-    } catch (e) {}
-
-    // Phase 7: Trigger Escrow Release for POD upload (since it marks as Delivered)
-    await paymentController.releaseEscrow(rawAwb);
-
-    res.json({ success: true, message: 'POD Uploaded Successfully', data: shipment });
+    res.json({ success: true, message: 'Photo saved', photoUrl: shipment?.pod?.photoUrl });
   } catch (err) {
     console.error('POD upload error:', err);
     res.status(500).json({ success: false, message: 'Failed to upload POD.' });
@@ -240,5 +390,31 @@ exports.optimizeRoutes = async (req, res) => {
   } catch (err) {
     console.error('AI Route Error:', err);
     res.status(500).json({ success: false, message: 'Optimization failed' });
+  }
+};
+
+
+// Driver takes an open job: it becomes theirs, and they see the phones and full addresses
+exports.acceptJob = async (req, res) => {
+  try {
+    const awb = String(req.params.awb || '').trim().toUpperCase();
+    const me = req.user._id;
+    const booking = await Booking.findOne({ awb });
+    const shipment = await Shipment.findOne({ awb });
+    if (!booking && !shipment) return res.status(404).json({ success: false, message: 'No booking or shipment found with this number.' });
+    const owner = (shipment && shipment.assignedTo) || (booking && booking.assignedTo);
+    if (owner && String(owner) !== String(me)) return res.status(409).json({ success: false, message: 'Another driver has already taken this job.' });
+    // Only claim if still free (two drivers tapping at once: the first one wins)
+    if (booking) await Booking.updateOne({ awb, $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }, { assignedTo: me }] }, { $set: { assignedTo: me } });
+    if (shipment) await Shipment.updateOne({ awb, $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }, { assignedTo: me }] }, { $set: { assignedTo: me } });
+    const check = (await Booking.findOne({ awb }).select('assignedTo').lean()) || (await Shipment.findOne({ awb }).select('assignedTo').lean());
+    if (check && check.assignedTo && String(check.assignedTo) !== String(me)) {
+      return res.status(409).json({ success: false, message: 'Another driver has already taken this job.' });
+    }
+    emitToAdmins('job_accepted', { awb, driverName: req.user.name, timestamp: new Date().toISOString() });
+    res.json({ success: true, message: 'This job is now yours.' });
+  } catch (err) {
+    console.error('Accept job error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };

@@ -39,10 +39,16 @@ const ecomOrderSchema = new mongoose.Schema({
 // Auto-generate order number before saving
 ecomOrderSchema.pre('save', async function (next) {
   if (!this.orderNumber) {
-    const count = await mongoose.model('EcomOrder').countDocuments();
+    // Random part (not a count), so two orders at the same moment never get the same number
+    const crypto = require('crypto');
     const date = new Date();
     const prefix = `SAI${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`;
-    this.orderNumber = `${prefix}-${String(count + 1).padStart(4, '0')}`;
+    let num;
+    for (let i = 0; i < 6; i++) {
+      num = `${prefix}-${crypto.randomInt(100000, 1000000)}`;
+      if (!(await mongoose.model('EcomOrder').exists({ orderNumber: num }))) break;
+    }
+    this.orderNumber = num;
   }
   next();
 });

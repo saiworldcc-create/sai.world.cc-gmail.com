@@ -22,6 +22,7 @@ export const MEGA_MENU_LINKS = [
         links: [
           { to: '/book-pickup', label: 'Book a Pickup', icon: 'fa-truck-fast' },
           { to: '/calculator', label: 'Get a Quote', icon: 'fa-calculator' },
+          { to: '/customer', label: 'Customer App', icon: 'fa-mobile-screen-button' },
           { to: '/branches', label: 'Find a Location', icon: 'fa-location-dot' }
         ]
       },
@@ -29,8 +30,8 @@ export const MEGA_MENU_LINKS = [
         title: 'Specialty Shipping',
         links: [
           { to: '/food-shipping', label: 'NRI Food Special', icon: 'fa-bowl-food' },
-          { to: '/air-freight', label: 'Commercial Cargo', icon: 'fa-pallet' },
-          { to: '/express-courier', label: 'Medicine Delivery', icon: 'fa-pills' }
+          { to: '/air-freight', label: 'Business Air Cargo', icon: 'fa-pallet' },
+          { to: '/express-courier', label: 'Express Courier', icon: 'fa-plane-departure' }
         ]
       }
     ]

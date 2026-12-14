@@ -39,9 +39,9 @@ export default function CustomersManager() {
   return (
     <div className="admin-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <h2 style={{ color: '#2C3E50', fontSize: '1.5rem', fontWeight: '700', margin: 0 }}>Registered Customers</h2>
+        <h2 className="admin-editor-title">Registered customers</h2>
         <div style={{ position: 'relative', width: '300px' }}>
-          <i className="fa-solid fa-search" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#7091A8' }}></i>
+          <i className="fa-solid fa-search" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }}></i>
           <input
             type="text"
             placeholder="Search customers..."
@@ -57,12 +57,12 @@ export default function CustomersManager() {
 
       <div className="admin-card">
         {loading ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: '#7091A8' }}>
+          <div style={{ padding: '3rem', textAlign: 'center', color: '#64748B' }}>
             <i className="fa-solid fa-circle-notch fa-spin fa-2x"></i>
             <p style={{ marginTop: '1rem' }}>Loading customers...</p>
           </div>
         ) : filteredCustomers.length === 0 ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: '#7091A8' }}>
+          <div style={{ padding: '3rem', textAlign: 'center', color: '#64748B' }}>
             <i className="fa-solid fa-users-slash fa-3x" style={{ marginBottom: '1rem', opacity: 0.5 }}></i>
             <p>No customers found matching your search.</p>
           </div>
@@ -96,16 +96,16 @@ export default function CustomersManager() {
                         <div style={{ display: customer.avatar ? 'none' : 'flex', width: '40px', height: '40px', borderRadius: '50%', background: '#E3F2FD', color: '#1976D2', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
                           {customer.name?.charAt(0).toUpperCase()}
                         </div>
-                        <span style={{ fontWeight: '500', color: '#1E3446' }}>{customer.name}</span>
+                        <span style={{ fontWeight: '500', color: '#0F172A' }}>{customer.name}</span>
                       </div>
                     </td>
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                        <span style={{ fontSize: '0.9rem', color: '#1E3446' }}>
+                        <span style={{ fontSize: '0.9rem', color: '#0F172A' }}>
                           <i className="fa-solid fa-envelope" style={{ width: '16px', opacity: 0.7 }}></i> {customer.email}
                         </span>
                         {customer.phone && (
-                          <span style={{ fontSize: '0.85rem', color: '#3C5B72' }}>
+                          <span style={{ fontSize: '0.85rem', color: '#475569' }}>
                             <i className="fa-solid fa-phone" style={{ width: '16px', opacity: 0.7 }}></i> {customer.phone}
                           </span>
                         )}
@@ -117,13 +117,13 @@ export default function CustomersManager() {
                           <i className="fa-brands fa-google"></i> Google Login
                         </span>
                       ) : (
-                        <span className="admin-status-badge" style={{ background: '#F5F7FA', color: '#3C5B72' }}>
+                        <span className="admin-status-badge" style={{ background: '#F8FAFC', color: '#475569' }}>
                           <i className="fa-solid fa-envelope"></i> Email Auth
                         </span>
                       )}
                     </td>
                     <td>
-                      <span style={{ fontSize: '0.9rem', color: '#1E3446' }}>
+                      <span style={{ fontSize: '0.9rem', color: '#0F172A' }}>
                         {new Date(customer.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
                       </span>
                     </td>

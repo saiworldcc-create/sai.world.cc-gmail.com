@@ -39,7 +39,7 @@ const config = {
     jwtSecret: process.env.JWT_SECRET || (isProd ? null : 'sai_dev_jwt_super_secret_fallback_key_2026'),
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
     adminSeedEmail: process.env.ADMIN_EMAIL || 'sai.world.cc@gmail.com',
-    adminSeedPassword: process.env.ADMIN_PASSWORD || 'SaiAdmin@2026',
+    adminSeedPassword: process.env.ADMIN_PASSWORD || '', // no built-in default password
     googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   },
 

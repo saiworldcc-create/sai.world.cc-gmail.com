@@ -78,6 +78,7 @@ export default function UserLoginPage() {
         <button type="submit" className="btn btn-coral" style={{ marginTop: '0.5rem', width: '100%' }}>
           {isLogin ? 'Sign In' : 'Sign Up'}
         </button>
+        {isLogin && <Link to="/reset-password" style={{ textAlign: 'center', color: 'var(--accent-teal)', fontSize: '0.9rem' }}>Forgot your password?</Link>}
       </form>
       <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.9rem' }}>
         {isLogin ? "Don't have an account? " : "Already have an account? "}

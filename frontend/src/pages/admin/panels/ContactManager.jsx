@@ -85,7 +85,7 @@ export default function ContactManager() {
   return (
     <div className="admin-panel-content">
       <div className="admin-editor-header">
-        <h2 className="admin-editor-title"><i className="fa-solid fa-address-book"></i> Contact & Branches Manager</h2>
+        <h2 className="admin-editor-title"><i className="fa-solid fa-address-book"></i> Contact & branches</h2>
         <button className="admin-btn admin-btn-primary" onClick={handleSave} disabled={saving}>
           {saving ? <><i className="fa-solid fa-circle-notch fa-spin"></i> Saving...</> : <><i className="fa-solid fa-floppy-disk"></i> Save Changes</>}
         </button>
@@ -147,16 +147,16 @@ export default function ContactManager() {
               {Object.entries(data.branches).map(([key, branch], index) => {
                 const isExpanded = expandedBranch === key;
                 return (
-                  <div key={key} style={{ background: '#F8FBFC', padding: '1.5rem', borderRadius: '12px', border: '1px solid #DDEFF7', display: 'flex', flexDirection: 'column' }}>
+                  <div key={key} style={{ background: '#F8FAFC', padding: '1.5rem', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column' }}>
                     <div 
                       style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
                       onClick={() => setExpandedBranch(isExpanded ? null : key)}
                     >
-                      <h4 style={{ margin: 0, color: '#1E3446', fontSize: '1.1rem', fontWeight: 800 }}>
+                      <h4 style={{ margin: 0, color: '#0F172A', fontSize: '1.1rem', fontWeight: 800 }}>
                         Branch {index + 1} {branch.title ? `- ${branch.title}` : ''}
                       </h4>
                       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                        <i className={`fa-solid fa-chevron-${isExpanded ? 'up' : 'down'}`} style={{ color: '#7091A8' }}></i>
+                        <i className={`fa-solid fa-chevron-${isExpanded ? 'up' : 'down'}`} style={{ color: '#64748B' }}></i>
                         <button 
                           className="admin-btn admin-btn-sm admin-btn-danger" 
                           onClick={(e) => {
@@ -171,7 +171,7 @@ export default function ContactManager() {
                     </div>
                     
                     {isExpanded && (
-                      <div style={{ marginTop: '1.5rem', paddingTop: '1.5rem', borderTop: '1px solid #E3EDF3' }}>
+                      <div style={{ marginTop: '1.5rem', paddingTop: '1.5rem', borderTop: '1px solid #E2E8F0' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
                           <div className="admin-form-group" style={{ marginBottom: 0 }}>
                             <label>Branch Title</label>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { startAnalyticsIfAllowed } from '../../services/analytics';
 
 export default function CookieBanner() {
   const [isVisible, setIsVisible] = useState(false);
@@ -16,15 +17,16 @@ export default function CookieBanner() {
     }
   }, []);
 
-  const handleAccept = () => {
-    localStorage.setItem('sai_cookie_consent', 'accepted');
+  const choose = (value) => {
+    localStorage.setItem('sai_cookie_consent', value); // 'accepted' or 'rejected'
     setIsVisible(false);
+    startAnalyticsIfAllowed();
   };
 
   if (!isVisible) return null;
 
   return (
-    <div className="cookie-banner-wrap" style={{
+    <div className="cookie-banner-wrap" role="region" aria-label="Cookie choices" style={{
       position: 'fixed',
       bottom: 0,
       left: 0,
@@ -58,8 +60,8 @@ export default function CookieBanner() {
           <div>
             <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '0.95rem', color: '#FFF' }}>Your Privacy Matters</h4>
             <p style={{ margin: 0, fontSize: '0.82rem', color: '#A0B0C0', lineHeight: 1.4 }}>
-              We use cookies to enhance your tracking experience, analyze site traffic, and serve targeted logistics solutions. 
-              By clicking "Accept All", you consent to our use of cookies as per international GDPR guidelines.
+              We store a few things on your device to keep you signed in and remember your settings.
+              With your OK we may also count visits to improve the website. You can say no.
             </p>
           </div>
         </div>
@@ -71,8 +73,19 @@ export default function CookieBanner() {
           }}>
             Privacy Policy
           </Link>
-          <button 
-            onClick={handleAccept} 
+          <button
+            type="button"
+            onClick={() => choose('rejected')}
+            style={{
+              background: 'transparent', border: '1px solid #A0B0C0', color: '#FFF', padding: '0.6rem 1.25rem',
+              borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer'
+            }}
+          >
+            Reject
+          </button>
+          <button
+            type="button"
+            onClick={() => choose('accepted')} 
             style={{
               background: '#3CC8C8', color: '#0B1622', border: 'none', padding: '0.6rem 1.5rem',
               borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
@@ -81,7 +94,7 @@ export default function CookieBanner() {
             onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
             onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
           >
-            Accept All
+            Accept
           </button>
         </div>
       </div>

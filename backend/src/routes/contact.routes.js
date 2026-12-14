@@ -1,11 +1,13 @@
 const express = require('express');
 const router = express.Router();
+const { formLimiter } = require('../middleware/rateLimiter');
 const { body } = require('express-validator');
 const contactController = require('../controllers/contact.controller');
 const { protect } = require('../middleware/auth');
 
 router.post(
   '/',
+  formLimiter,
   [
     body('name').trim().notEmpty().withMessage('Name is required.'),
     body('phone').trim().notEmpty().withMessage('Phone number is required.'),

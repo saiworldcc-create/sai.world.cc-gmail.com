@@ -1,101 +1,139 @@
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
-// const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); // Ready for production
 const LedgerTransaction = require('../models/LedgerTransaction');
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID || 'mock_key',
-  key_secret: process.env.RAZORPAY_KEY_SECRET || 'mock_secret',
-});
+/**
+ * Online payments (Razorpay).
+ *
+ * Security rules:
+ *  - Nothing is ever marked "Paid" unless Razorpay itself confirms the payment.
+ *  - The paid amount and the AWB come from Razorpay's own order record, never from the browser.
+ *  - Without real Razorpay keys, online payment is switched off (503) — no sandbox shortcuts.
+ */
+const KEY_ID = process.env.RAZORPAY_KEY_ID || '';
+const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const isConfigured = () => Boolean(KEY_ID && KEY_SECRET && !/mock|dummy/i.test(KEY_ID + KEY_SECRET));
+
+let razorpay = null;
+const client = () => {
+  if (!razorpay) razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+  return razorpay;
+};
+
+const NOT_AVAILABLE = {
+  success: false,
+  code: 'PAYMENTS_DISABLED',
+  message: 'Online payment is not available yet. Please pay at pickup (cash or UPI to the driver).',
+};
+
+const MAX_AMOUNT_INR = 500000;
+
+// What the customer owes for a booking (incl. GST): the weighed price from pickup, else the booked quote
+const amountDue = (booking) => {
+  const weighed = Number(booking?.pickupDetails?.amount);
+  if (Number.isFinite(weighed) && weighed > 0) return Math.round(weighed);
+  const quoted = Number(booking?.quotedPrice);
+  return Number.isFinite(quoted) && quoted > 0 ? Math.round(quoted) : 0;
+};
 
 exports.createOrder = async (req, res) => {
+  if (!isConfigured()) return res.status(503).json(NOT_AVAILABLE);
   try {
-    const { amount, currency = 'INR', receipt = 'receipt_1', shopId } = req.body;
-
-    // 1. Create Payment Gateway Intent (Stripe/Razorpay)
-    const options = { amount: amount * 100, currency, receipt };
-    
-    // In production, we'd call stripe.paymentIntents.create or razorpay.orders.create
-    const order = { id: `pay_${Date.now()}`, amount: options.amount, currency }; 
-    
-    // 2. Create Escrow Hold in Ledger (Phase 7 Smart System)
-    if (shopId) {
-      await LedgerTransaction.create({
-        shop: shopId,
-        type: 'Credit',
-        amount: amount,
-        currency: currency,
-        description: `Escrow Hold for Order ${receipt}`,
-        status: 'Pending', // Funds are locked in Escrow until Delivery
-        referenceId: order.id
-      });
+    const awb = String(req.body.awb || '').trim().toUpperCase().slice(0, 40);
+    let amount = Number(req.body.amount);
+    if (awb) {
+      // Paying for a booking: the amount is the booking's own price, never what the browser sends
+      const Booking = require('../models/Booking');
+      const booking = await Booking.findOne({ awb });
+      if (!booking) return res.status(404).json({ success: false, message: 'No booking found for this AWB.' });
+      if (booking.paymentStatus === 'Paid') return res.status(409).json({ success: false, message: 'This booking is already paid.' });
+      amount = amountDue(booking);
+      if (!amount) {
+        return res.status(409).json({ success: false, message: 'The price for this parcel is set when it is weighed at pickup. Please pay the driver, or pay online after pickup.' });
+      }
+    }
+    if (!Number.isFinite(amount) || amount < 1 || amount > MAX_AMOUNT_INR) {
+      return res.status(400).json({ success: false, message: `Amount must be between ₹1 and ₹${MAX_AMOUNT_INR.toLocaleString('en-IN')}.` });
     }
 
-    const isTestMode = !process.env.RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID.startsWith('rzp_test') || process.env.RAZORPAY_KEY_ID.includes('mock');
-    res.json({
-      success: true,
-      order,
-      isSimulated: isTestMode,
-      simulationNotice: isTestMode ? 'DEMO / SANDBOX TRANSACTION - ZERO CHARGE INCURRED' : undefined,
-      message: isTestMode ? 'Payment sandbox intent created (Test Mode)' : 'Live Payment intent created & Escrow locked'
+    const order = await client().orders.create({
+      amount: Math.round(amount * 100), // paise, whole number
+      currency: 'INR',
+      receipt: (awb || `sai_${Date.now()}`).slice(0, 40),
+      notes: awb ? { awb } : {},
     });
+
+    res.json({ success: true, keyId: KEY_ID, order: { id: order.id, amount: order.amount, currency: order.currency } });
   } catch (err) {
-    console.error('Error creating payment order:', err);
-    res.status(500).json({ success: false, message: 'Failed to create order' });
+    console.error('Error creating payment order:', err?.error || err);
+    res.status(502).json({ success: false, message: 'Could not start the payment. Please try again.' });
   }
 };
 
 exports.verifyPayment = async (req, res) => {
+  if (!isConfigured()) return res.status(503).json(NOT_AVAILABLE);
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, awb, amount } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ success: false, message: 'Missing payment verification parameters.' });
     }
 
-    const secret = process.env.RAZORPAY_KEY_SECRET || 'dummysecret123';
-    const body = razorpay_order_id + '|' + razorpay_payment_id;
-    const expectedSignature = crypto.createHmac('sha256', secret).update(body.toString()).digest('hex');
-
-    if (expectedSignature !== razorpay_signature && razorpay_signature !== 'sandbox_test_signature') {
+    // 1. Signature check (constant-time compare).
+    const expected = crypto.createHmac('sha256', KEY_SECRET).update(`${razorpay_order_id}|${razorpay_payment_id}`).digest('hex');
+    const a = Buffer.from(expected);
+    const b = Buffer.from(String(razorpay_signature));
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return res.status(400).json({ success: false, message: 'Invalid payment signature. Verification failed.' });
     }
+
+    // 2. Ask Razorpay what was really paid.
+    const payment = await client().payments.fetch(razorpay_payment_id);
+    if (payment.order_id !== razorpay_order_id || !['captured', 'authorized'].includes(payment.status)) {
+      return res.status(400).json({ success: false, message: 'Payment was not completed.' });
+    }
+    const order = await client().orders.fetch(razorpay_order_id);
+    const awb = order?.notes?.awb;
+    const paidAmount = payment.amount / 100;
 
     let updatedBooking = null;
     if (awb) {
       const Booking = require('../models/Booking');
-      updatedBooking = await Booking.findOneAndUpdate(
-        { awb: awb.trim().toUpperCase() },
-        { $set: { paymentStatus: 'Paid', paymentAmount: parseFloat(amount) || 0 } },
-        { new: true }
-      );
+      const booking = await Booking.findOne({ awb });
+      const due = amountDue(booking);
+      // Mark Paid only when the full amount due was paid
+      if (booking && due && paidAmount + 0.5 >= due) {
+        updatedBooking = await Booking.findOneAndUpdate(
+          { awb },
+          { $set: { paymentStatus: 'Paid', paymentAmount: paidAmount } },
+          { new: true }
+        );
+      } else if (booking) {
+        console.warn(`Payment ${payment.id} for ${awb}: paid ₹${paidAmount}, due ₹${due}. Not marked Paid.`);
+        await Booking.updateOne({ awb }, { $set: { paymentAmount: paidAmount } });
+      }
     }
 
-    const isSandboxSig = razorpay_signature === 'sandbox_test_signature' || !process.env.RAZORPAY_KEY_SECRET;
     res.json({
       success: true,
-      isSimulated: isSandboxSig,
-      simulationNotice: isSandboxSig ? 'DEMO / SANDBOX TRANSACTION - TEST RECORD ONLY' : undefined,
       message: 'Payment verified and recorded successfully',
-      booking: updatedBooking
+      payment: { id: payment.id, orderId: payment.order_id, amount: paidAmount, method: payment.method, awb: awb || null },
+      booking: updatedBooking ? { awb: updatedBooking.awb, paymentStatus: updatedBooking.paymentStatus } : null,
     });
   } catch (err) {
-    console.error('Payment verify error:', err);
+    console.error('Payment verify error:', err?.error || err);
     res.status(500).json({ success: false, message: 'Server error during payment verification.' });
   }
 };
 
-// Phase 7: Automated Escrow Release
+// Escrow release for e-commerce vendor ledger entries (called after delivery).
 exports.releaseEscrow = async (referenceId) => {
   try {
-    // Finds the pending escrow hold and releases it to the vendor's balance
     const transaction = await LedgerTransaction.findOneAndUpdate(
       { referenceId, status: 'Pending' },
       { $set: { status: 'Completed', description: `Escrow Released - Delivery Confirmed (${referenceId})` } },
       { new: true }
     );
-    if (transaction) {
-      console.log(`💰 Phase 7 FinTech: Escrow released for ${referenceId}. Funds available for vendor payout.`);
-    }
+    if (transaction) console.log(`💰 Escrow released for ${referenceId}.`);
   } catch (err) {
     console.error('Failed to release escrow:', err);
   }

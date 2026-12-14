@@ -1,3 +1,5 @@
+// Password comes from the VENDOR_PASSWORD environment variable (no built-in default).
+const vendorPassword = () => { if (!process.env.VENDOR_PASSWORD) { console.error('Set VENDOR_PASSWORD first.'); process.exit(1); } return process.env.VENDOR_PASSWORD; };
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 require('dotenv').config();
@@ -26,7 +28,7 @@ async function seedVendors() {
     await mongoose.connect(mongoUri);
     console.log('Connected to DB');
 
-    const passwordHash = await bcrypt.hash('vendor123', 10);
+    const passwordHash = await bcrypt.hash(vendorPassword(), 10);
 
     const v1 = await User.findOneAndUpdate(
       { email: 'vendor1@test.com' },

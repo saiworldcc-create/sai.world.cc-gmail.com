@@ -33,7 +33,7 @@ export default function EcommerceManager() {
   // Shop form
   const [showShopForm, setShowShopForm] = useState(false);
   const [editingShop, setEditingShop] = useState(null);
-  const [shopForm, setShopForm] = useState({ name: '', icon: '🏪', color: '#3CC8C8', isActive: true });
+  const [shopForm, setShopForm] = useState({ name: '', icon: '🏪', color: '#3B82F6', isActive: true });
 
   // Product form
   const [showProductForm, setShowProductForm] = useState(false);
@@ -67,28 +67,28 @@ export default function EcommerceManager() {
     try {
       const res = await getEcomShops();
       setShops(res.data || []);
-    } catch { setShops([]); }
+    } catch (err) { setShops([]); flash(`❌ Could not load shops: ${err.message || 'please refresh'}`); }
   }, []);
 
   const loadProducts = useCallback(async () => {
     try {
       const res = await getEcomProducts(filterShop || undefined);
       setProducts(res.data || []);
-    } catch { setProducts([]); }
+    } catch (err) { setProducts([]); flash(`❌ Could not load products: ${err.message || 'please refresh'}`); }
   }, [filterShop]);
 
   const loadOrders = useCallback(async () => {
     try {
       const res = await getEcomOrders(filterStatus || undefined);
       setOrders(res.data || []);
-    } catch { setOrders([]); }
+    } catch (err) { setOrders([]); flash(`❌ Could not load orders: ${err.message || 'please refresh'}`); }
   }, [filterStatus]);
 
   const loadVendors = useCallback(async () => {
     try {
       const res = await getAllVendors();
       setVendors(res.data || []);
-    } catch { setVendors([]); }
+    } catch (err) { setVendors([]); flash(`❌ Could not load sellers: ${err.message || 'please refresh'}`); }
   }, []);
 
   useEffect(() => {
@@ -106,7 +106,7 @@ export default function EcommerceManager() {
   // ─── Shops CRUD ───────────────────────────────────────────────────────
   const openNewShop = () => {
     setEditingShop(null);
-    setShopForm({ name: '', icon: '🏪', color: '#3CC8C8', isActive: true });
+    setShopForm({ name: '', icon: '🏪', color: '#3B82F6', isActive: true });
     setShowShopForm(true);
   };
 
@@ -299,9 +299,9 @@ export default function EcommerceManager() {
   const tabStyle = (t) => ({
     padding: '0.6rem 1.2rem',
     border: 'none',
-    borderBottom: tab === t ? '3px solid #3CC8C8' : '3px solid transparent',
+    borderBottom: tab === t ? '3px solid #3B82F6' : '3px solid transparent',
     background: 'none',
-    color: tab === t ? '#1E3446' : '#8BA3B8',
+    color: tab === t ? '#0F172A' : '#94A3B8',
     fontWeight: tab === t ? '800' : '600',
     cursor: 'pointer',
     fontSize: '0.95rem',
@@ -316,13 +316,13 @@ export default function EcommerceManager() {
   return (
     <div className="admin-panel-content">
       <div className="admin-editor-header">
-        <h2 className="admin-editor-title">E-Commerce Management</h2>
+        <h2 className="admin-editor-title">E-Commerce</h2>
       </div>
 
       {msg && <div className={`admin-save-msg ${msg.startsWith('✅') ? 'success' : 'error'}`}>{msg}</div>}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid #E8EDF2', marginBottom: '1.25rem' }}>
+      <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid #E2E8F0', marginBottom: '1.25rem' }}>
         <button style={tabStyle('shops')} onClick={() => setTab('shops')}>
           Shops
         </button>
@@ -401,7 +401,7 @@ export default function EcommerceManager() {
           {tab === 'shops' && (
             <div className="admin-table-wrapper">
               {filteredShops.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#8BA3B8' }}>
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#94A3B8' }}>
                   <i className="fa-solid fa-shop" style={{ fontSize: '2.5rem', marginBottom: '1rem', display: 'block', opacity: 0.4 }}></i>
                   <p>No shops yet. Create your first shop to get started!</p>
                 </div>
@@ -427,7 +427,7 @@ export default function EcommerceManager() {
                           </div>
                         </td>
                         <td>
-                          <span className="admin-status-badge" style={{ background: 'rgba(60,200,200,0.15)', color: '#3CC8C8' }}>
+                          <span className="admin-status-badge" style={{ background: 'rgba(60,200,200,0.15)', color: '#3B82F6' }}>
                             {shop.productCount || 0} items
                           </span>
                         </td>
@@ -461,7 +461,7 @@ export default function EcommerceManager() {
           {tab === 'products' && (
             <div className="admin-table-wrapper">
               {filteredProducts.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#8BA3B8' }}>
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#94A3B8' }}>
                   <i className="fa-solid fa-box-open" style={{ fontSize: '2.5rem', marginBottom: '1rem', display: 'block', opacity: 0.4 }}></i>
                   <p>{shops.length === 0 ? 'Create a shop first, then add products.' : 'No products found. Add your first product!'}</p>
                 </div>
@@ -484,19 +484,19 @@ export default function EcommerceManager() {
                           {p.image ? (
                             <img src={p.image} alt="" style={{ width: '32px', height: '32px', borderRadius: '6px', objectFit: 'cover' }} />
                           ) : (
-                            <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: '#F8FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              <i className="fa-solid fa-box-open" style={{ color: '#D5DEE5', fontSize: '0.8rem' }}></i>
+                            <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <i className="fa-solid fa-box-open" style={{ color: '#E2E8F0', fontSize: '0.8rem' }}></i>
                             </div>
                           )}
                           <strong>{p.name}</strong>
                         </td>
                         <td>
-                          <span style={{ fontSize: '0.85rem', color: '#8BA3B8' }}>
+                          <span style={{ fontSize: '0.85rem', color: '#94A3B8' }}>
                             {p.shop?.icon || ''} {p.shopName || p.shop?.name || '-'}
                           </span>
                         </td>
                         <td>
-                          <strong style={{ color: '#3CC8C8' }}>₹{p.price}</strong>
+                          <strong style={{ color: '#3B82F6' }}>₹{p.price}</strong>
                           {p.originalPrice > 0 && p.originalPrice !== p.price && (
                             <span style={{ textDecoration: 'line-through', color: '#64748B', marginLeft: '0.4rem', fontSize: '0.8rem' }}>₹{p.originalPrice}</span>
                           )}
@@ -536,7 +536,7 @@ export default function EcommerceManager() {
           {tab === 'orders' && (
             <div className="admin-table-wrapper">
               {filteredOrders.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#8BA3B8' }}>
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#94A3B8' }}>
                   <i className="fa-solid fa-receipt" style={{ fontSize: '2.5rem', marginBottom: '1rem', display: 'block', opacity: 0.4 }}></i>
                   <p>No orders yet. Orders will appear here when customers place them.</p>
                 </div>
@@ -562,10 +562,10 @@ export default function EcommerceManager() {
                         </td>
                         <td>
                           <div><strong>{o.customer?.name}</strong></div>
-                          <div style={{ fontSize: '0.8rem', color: '#8BA3B8' }}>{o.customer?.phone}</div>
+                          <div style={{ fontSize: '0.8rem', color: '#94A3B8' }}>{o.customer?.phone}</div>
                         </td>
                         <td>{o.items?.length || 0} items</td>
-                        <td><strong style={{ color: '#3CC8C8' }}>₹{o.total?.toFixed(2)}</strong></td>
+                        <td><strong style={{ color: '#3B82F6' }}>₹{o.total?.toFixed(2)}</strong></td>
                         <td>
                           <span className="admin-status-badge" style={{
                             background: `${STATUS_COLORS[o.status] || '#888'}20`,
@@ -574,7 +574,7 @@ export default function EcommerceManager() {
                             {o.status?.charAt(0).toUpperCase() + o.status?.slice(1)}
                           </span>
                         </td>
-                        <td style={{ fontSize: '0.8rem', color: '#8BA3B8' }}>{fmtDate(o.createdAt)}</td>
+                        <td style={{ fontSize: '0.8rem', color: '#94A3B8' }}>{fmtDate(o.createdAt)}</td>
                         <td>
                           <div style={{ display: 'flex', gap: '0.5rem' }}>
                             <button className="admin-btn admin-btn-sm admin-btn-outline" onClick={() => setSelectedOrder(o)}>
@@ -599,7 +599,7 @@ export default function EcommerceManager() {
           {tab === 'vendors' && (
             <div className="admin-table-wrapper">
               {filteredVendors.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#8BA3B8' }}>
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#94A3B8' }}>
                   <i className="fa-solid fa-id-card" style={{ fontSize: '2.5rem', marginBottom: '1rem', display: 'block', opacity: 0.4 }}></i>
                   <p>No vendors registered yet.</p>
                 </div>
@@ -619,14 +619,14 @@ export default function EcommerceManager() {
                       <tr key={v._id}>
                         <td>
                           <strong>{v.shopName}</strong>
-                          <div style={{ fontSize: '0.8rem', color: '#8BA3B8' }}>Owner: {v.vendorName}</div>
+                          <div style={{ fontSize: '0.8rem', color: '#94A3B8' }}>Owner: {v.vendorName}</div>
                         </td>
                         <td>
                           {v.tradeLicense ? <span><i className="fa-solid fa-file-contract"></i> {v.tradeLicense}</span> : '-'}
                         </td>
                         <td>
                           <div>{v.email}</div>
-                          {v.phone && <div style={{ fontSize: '0.8rem', color: '#3CC8C8' }}>{v.phone}</div>}
+                          {v.phone && <div style={{ fontSize: '0.8rem', color: '#3B82F6' }}>{v.phone}</div>}
                         </td>
                         <td>
                           <span className="admin-status-badge" style={{
@@ -698,7 +698,7 @@ export default function EcommerceManager() {
                 </div>
               </div>
               <div className="admin-field">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#B4CCE0', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94A3B8', cursor: 'pointer' }}>
                   <input type="checkbox" checked={shopForm.isActive} onChange={e => setShopForm({ ...shopForm, isActive: e.target.checked })} />
                   Active (visible to customers)
                 </label>
@@ -748,7 +748,7 @@ export default function EcommerceManager() {
                 <label className="admin-field-label">Product Image</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <input type="file" accept="image/*" onChange={handleProductImageUpload} style={{ flex: 1 }} />
-                  {uploadingImage && <i className="fa-solid fa-spinner fa-spin" style={{ color: '#3CC8C8' }}></i>}
+                  {uploadingImage && <i className="fa-solid fa-spinner fa-spin" style={{ color: '#3B82F6' }}></i>}
                   {productForm.image && <img src={productForm.image} alt="Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '4px' }} />}
                 </div>
               </div>
@@ -767,7 +767,7 @@ export default function EcommerceManager() {
                 </div>
               </div>
               <div className="admin-field">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#B4CCE0', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94A3B8', cursor: 'pointer' }}>
                   <input type="checkbox" checked={productForm.isActive} onChange={e => setProductForm({ ...productForm, isActive: e.target.checked })} />
                   Active (visible to customers)
                 </label>
@@ -817,12 +817,12 @@ export default function EcommerceManager() {
 
               {/* Customer */}
               <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem' }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', color: '#B4CCE0', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <h4 style={{ margin: '0 0 0.75rem 0', color: '#94A3B8', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   <i className="fa-solid fa-user" style={{ marginRight: '0.4rem' }}></i> Customer
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.9rem' }}>
                   <div><span style={{ color: '#64748B' }}>Name:</span> <strong>{selectedOrder.customer?.name}</strong></div>
-                  <div><span style={{ color: '#64748B' }}>Phone:</span> <a href={`tel:${selectedOrder.customer?.phone}`} style={{ color: '#3CC8C8' }}>{selectedOrder.customer?.phone}</a></div>
+                  <div><span style={{ color: '#64748B' }}>Phone:</span> <a href={`tel:${selectedOrder.customer?.phone}`} style={{ color: '#3B82F6' }}>{selectedOrder.customer?.phone}</a></div>
                   {selectedOrder.customer?.email && <div><span style={{ color: '#64748B' }}>Email:</span> {selectedOrder.customer?.email}</div>}
                   <div style={{ gridColumn: '1 / -1' }}><span style={{ color: '#64748B' }}>Address:</span> {selectedOrder.customer?.address}</div>
                 </div>
@@ -831,13 +831,13 @@ export default function EcommerceManager() {
               {/* International Delivery Details */}
               {selectedOrder.sendAbroad && selectedOrder.receiver && (
                 <div style={{ background: 'rgba(59,200,200,0.08)', border: '1px solid rgba(60,200,200,0.3)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem' }}>
-                  <h4 style={{ margin: '0 0 0.75rem 0', color: '#3CC8C8', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <h4 style={{ margin: '0 0 0.75rem 0', color: '#3B82F6', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                     <i className="fa-solid fa-plane-departure" style={{ marginRight: '0.4rem' }}></i> International Delivery
                   </h4>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.9rem' }}>
                     <div><span style={{ color: '#64748B' }}>Country:</span> <strong style={{ color: '#FFF' }}>{selectedOrder.receiver?.country}</strong></div>
                     <div><span style={{ color: '#64748B' }}>Receiver Name:</span> <strong>{selectedOrder.receiver?.name}</strong></div>
-                    <div><span style={{ color: '#64748B' }}>Receiver Phone:</span> <a href={`tel:${selectedOrder.receiver?.phone}`} style={{ color: '#3CC8C8' }}>{selectedOrder.receiver?.phone}</a></div>
+                    <div><span style={{ color: '#64748B' }}>Receiver Phone:</span> <a href={`tel:${selectedOrder.receiver?.phone}`} style={{ color: '#3B82F6' }}>{selectedOrder.receiver?.phone}</a></div>
                     <div style={{ gridColumn: '1 / -1' }}><span style={{ color: '#64748B' }}>Receiver Address:</span> {selectedOrder.receiver?.address}</div>
                   </div>
                 </div>
@@ -845,7 +845,7 @@ export default function EcommerceManager() {
 
               {/* Items */}
               <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem' }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', color: '#B4CCE0', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <h4 style={{ margin: '0 0 0.75rem 0', color: '#94A3B8', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   <i className="fa-solid fa-cart-shopping" style={{ marginRight: '0.4rem' }}></i> Items ({selectedOrder.items?.length})
                 </h4>
                 {selectedOrder.items?.map((item, idx) => (
@@ -855,13 +855,13 @@ export default function EcommerceManager() {
                       {item.shopName && <span style={{ color: '#64748B', fontSize: '0.8rem', marginLeft: '0.5rem' }}>({item.shopName})</span>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <span style={{ color: '#8BA3B8' }}>×{item.qty}</span>
-                      <strong style={{ color: '#3CC8C8' }}>₹{(item.price * item.qty).toFixed(2)}</strong>
+                      <span style={{ color: '#94A3B8' }}>×{item.qty}</span>
+                      <strong style={{ color: '#3B82F6' }}>₹{(item.price * item.qty).toFixed(2)}</strong>
                     </div>
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.75rem', marginTop: '0.5rem', borderTop: '2px solid rgba(255,255,255,0.1)' }}>
-                  <span style={{ fontSize: '1.1rem', fontWeight: '800', color: '#3CC8C8' }}>
+                  <span style={{ fontSize: '1.1rem', fontWeight: '800', color: '#3B82F6' }}>
                     Total: ₹{selectedOrder.total?.toFixed(2)}
                   </span>
                 </div>
@@ -869,7 +869,7 @@ export default function EcommerceManager() {
 
               {/* Notes */}
               <div style={{ marginBottom: '0.5rem' }}>
-                <h4 style={{ margin: '0 0 0.5rem 0', color: '#B4CCE0', fontSize: '0.85rem' }}>
+                <h4 style={{ margin: '0 0 0.5rem 0', color: '#94A3B8', fontSize: '0.85rem' }}>
                   <i className="fa-solid fa-sticky-note" style={{ marginRight: '0.4rem' }}></i> Admin Notes
                 </h4>
                 <textarea
@@ -962,7 +962,7 @@ export default function EcommerceManager() {
                 <i className="fa-solid fa-trash" style={{ fontSize: '1.3rem', color: '#EF4444' }}></i>
               </div>
               <h3 style={{ margin: '0 0 0.5rem 0', color: '#FFF' }}>Delete {deleteConfirm.type}?</h3>
-              <p style={{ color: '#8BA3B8', marginBottom: '1.5rem' }}>
+              <p style={{ color: '#94A3B8', marginBottom: '1.5rem' }}>
                 Are you sure you want to delete <strong>"{deleteConfirm.name}"</strong>?
                 {deleteConfirm.type === 'shop' && ' This will also delete all products in this shop.'}
                 {deleteConfirm.type === 'vendor' && ' This will completely delete the vendor and their shop.'}

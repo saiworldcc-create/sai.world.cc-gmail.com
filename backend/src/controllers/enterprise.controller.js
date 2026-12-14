@@ -1,89 +1,46 @@
+const { istTime } = require('../utils/time');
 const Shipment = require('../models/Shipment');
 const Notification = require('../models/Notification');
-const crypto = require('crypto');
 
 // Enterprise AWB Generation Engine (Phase 6)
+const { newAwb } = require('../utils/awb');
+
+// Enterprise (business) shipment: real AWB, real numbers only. Nothing is made up:
+// partner AWB, e-way bill and rack position are saved only when staff type them.
 exports.generateEnterpriseAWB = async (req, res) => {
   try {
-    const { 
-      senderName, receiverName, items, weight, length, width, height, 
-      destination, originHub, provider, ewayBillNumber, insuranceValue, 
-      corporateWalletId, aisle, bin 
-    } = req.body;
-
-    // 1. Dynamic Volumetric Engine
-    const volWeightCalc = (length * width * height) / 5000;
-    const deadWeightNum = parseFloat(weight);
-    const chargeableWeight = Math.max(volWeightCalc, deadWeightNum).toFixed(2);
-
-    // 2. AWB Generation (Smart Prefix based on Provider)
-    const prefix = provider === 'FedEx' ? 'FDX' : provider === 'DHL' ? 'DHL' : 'SAI';
-    const awb = `${prefix}${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-
-    // 3. 3PL Routing Logic
-    let externalAwb = null;
-    if (provider !== 'SaiNetwork') {
-      // Mocking 3PL API Call
-      externalAwb = `EXT-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+    const b = req.body || {};
+    const str = (v, max = 200) => String(v || '').trim().slice(0, max);
+    const num = (v, max) => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 && n <= max ? n : 0; };
+    const weight = num(b.weight, 5000);
+    const l = num(b.length, 500), w = num(b.width, 500), h = num(b.height, 500);
+    if (!str(b.senderName) || !str(b.receiverName) || !str(b.destination) || !weight) {
+      return res.status(400).json({ success: false, message: 'Please fill in sender, receiver, destination and weight.' });
     }
+    const volWeight = (l * w * h) / 5000;
+    const chargeable = Math.ceil(Math.max(volWeight, weight) * 2) / 2;
+    const provider = ['SaiNetwork', 'FedEx', 'DHL', 'BlueDart'].includes(b.provider) ? b.provider : 'SaiNetwork';
+    const awb = await newAwb();
+    const origin = str(b.originHub) || 'Kadapa Head Office';
 
-    // 4. Create the Enterprise Shipment Record
     const newShipment = await Shipment.create({
-      awb,
-      status: 'Manifest Generated',
-      stage: 1,
-      sender: senderName || 'Corporate Sender',
-      receiver: receiverName || 'Enterprise Receiver',
-      contents: items || 'General Goods',
-      carrier: provider || 'SaiNetwork',
-      deadWeight: `${deadWeightNum} kg`,
-      volWeight: `${volWeightCalc.toFixed(2)} kg`,
-      chargeableWeight: `${chargeableWeight} kg`,
-      origin: originHub || 'Kadapa Global Hub',
-      destination: destination || 'Unknown Destination',
-      eta: provider !== 'SaiNetwork' ? '2-3 Business Days' : '4-7 Business Days',
-      
-      // Enterprise Fields
-      thirdPartyLogistics: {
-        provider: provider || 'SaiNetwork',
-        externalAwb: externalAwb
-      },
-      wms: {
-        aisle: aisle || 'A1',
-        bin: bin || 'B05'
-      },
-      finance: {
-        ewayBillNumber: ewayBillNumber || `EWAY-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-        insuranceValue: insuranceValue || 0,
-        corporateWalletId: corporateWalletId || null
-      },
-      franchiseHub: originHub || 'Kadapa Global Hub',
-      
-      history: [{ 
-        status: 'Manifest Generated (Enterprise)', 
-        time: new Date().toLocaleString(), 
-        location: originHub || 'Kadapa Global Hub', 
-        completed: true, 
-        active: true 
-      }]
+      awb, status: 'Booked', stage: 1,
+      sender: str(b.senderName), receiver: str(b.receiverName), contents: str(b.items) || 'General Goods',
+      carrier: 'Sai International', // customers only ever see Sai
+      deadWeight: `${weight} kg`, volWeight: `${volWeight.toFixed(2)} kg`, chargeableWeight: `${chargeable} kg`,
+      origin, destination: str(b.destination), eta: 'To be confirmed',
+      // Staff-only details (never sent to the public tracking page)
+      thirdPartyLogistics: { provider, externalAwb: str(b.externalAwb, 60) || undefined },
+      wms: { aisle: str(b.aisle, 20) || undefined, bin: str(b.bin, 20) || undefined },
+      finance: { ewayBillNumber: str(b.ewayBillNumber, 30) || undefined, insuranceValue: num(b.insuranceValue, 100000000) || 0, corporateWalletId: str(b.corporateWalletId, 60) || undefined },
+      franchiseHub: origin,
+      history: [{ status: 'Booked', time: istTime(), location: origin, completed: true, active: true }],
     });
 
-    // 5. Fire Kafka Event (Mocked as Notification for now)
-    await Notification.create({ 
-      type: 'system', 
-      title: `🏢 Enterprise AWB Generated: ${awb}`, 
-      message: `Chargeable Weight: ${chargeableWeight}kg | Route: ${provider}`, 
-      link: '/admin/shipments' 
-    });
-
-    res.status(201).json({ 
-      success: true, 
-      message: 'Enterprise AWB successfully generated',
-      data: newShipment 
-    });
-
+    await Notification.create({ type: 'order', title: `Enterprise AWB ${awb}`, message: `${str(b.senderName)} → ${str(b.destination)}, ${chargeable} kg`, link: '/admin/shipments' }).catch(() => {});
+    res.status(201).json({ success: true, message: 'Enterprise AWB created', data: newShipment });
   } catch (err) {
     console.error('Enterprise AWB Error:', err);
-    res.status(500).json({ success: false, message: 'Enterprise Routing Engine Failed' });
+    res.status(500).json({ success: false, message: 'Could not create the enterprise AWB. Please try again.' });
   }
 };

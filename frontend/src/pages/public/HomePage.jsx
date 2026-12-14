@@ -36,11 +36,11 @@ const BRAND_FEATURES = [
   { icon: 'fa-plane-departure', text: 'Direct Air Cargo Flights' },
   { icon: 'fa-house-chimney',   text: 'Free Doorstep Collection' },
   { icon: 'fa-shield-halved',   text: 'End-to-End Customs Support' },
-  { icon: 'fa-location-crosshairs', text: 'Live Satellite GPS Tracking' },
+  { icon: 'fa-location-crosshairs', text: 'Live Parcel Tracking' },
 ];
 
 const WHY_CHOOSE_US = [
-  { icon: 'fa-gauge-high',     title: 'Express Speed',        desc: '4–5 day guaranteed delivery to 195+ countries worldwide.' },
+  { icon: 'fa-gauge-high',     title: 'Express Speed',        desc: 'Express delivery in about 4–5 working days to major countries.' },
   { icon: 'fa-shield-halved',  title: 'Secure Packaging',     desc: 'Multi-layer vacuum sealing for food, documents & valuables.' },
   { icon: 'fa-indian-rupee-sign', title: 'Transparent Pricing', desc: 'No hidden charges. Real-time rate calculator available online.' },
   { icon: 'fa-headset',        title: '24/7 Support',         desc: 'Dedicated logistics managers reachable via call & WhatsApp.' },
@@ -67,7 +67,6 @@ function HeroTrackingCard() {
     } finally { setLoading(false); }
   };
 
-  const sampleCodes = ['SAI-88492-USA', 'SAI-77310-UK', 'SAI-55201-AUS'];
 
   return (
     <div className="hero-tracking-glass-card">
@@ -108,12 +107,6 @@ function HeroTrackingCard() {
         </div>
         {error && <div className="tracking-feedback error" style={{ display: 'block' }}><i className="fa-solid fa-circle-exclamation"></i> {error}</div>}
       </form>
-      <div className="hero-sample-chips">
-        <span className="chips-label">Demo:</span>
-        {sampleCodes.map(code => (
-          <button key={code} type="button" className="sample-chip" onClick={() => setAwb(code)}>{code}</button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -499,6 +492,7 @@ export default function HomePage() {
   const fp = content.foodPackaging || {};
   const tm = content.testimonials || {};
   const vs = content.videoSection || {};
+  const wc = content.whyChoose || {}; // Page editor: Home → Why choose us
 
   // Typing animation text logic for heading
   const headingBase = h.heading || 'From INDIA';
@@ -577,10 +571,20 @@ export default function HomePage() {
             const videoSrc = (h.heroBgImage && /\.(mp4|webm|ogg|mov|m4v)($|\?)/i.test(h.heroBgImage))
               ? h.heroBgImage
               : '/assets/images/hero_video.mp4';
+            // The background video is large (about 16 MB): only on wider screens, never on "data saver"
+            // or for people who asked for less motion. Phones get the plain blue background.
+            const allowVideo = typeof window !== 'undefined'
+              && window.matchMedia('(min-width: 900px)').matches
+              && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              && !(navigator.connection && navigator.connection.saveData);
+            if (!allowVideo) {
+              return <img src="/assets/images/hero_cargo_flight.jpg" alt="" aria-hidden="true" className="hero-backdrop-img" loading="eager" decoding="async"
+                style={{ objectFit: 'cover', width: '100%', height: '100%', position: 'absolute', inset: 0 }} />;
+            }
             return (
               <video
                 key={`hero-vid-${videoSrc}`}
-                autoPlay loop muted playsInline preload="auto"
+                autoPlay loop muted playsInline preload="metadata" aria-hidden="true"
                 className="hero-backdrop-img"
                 style={{
                   objectFit: 'cover',
@@ -963,12 +967,12 @@ export default function HomePage() {
       <section className="section section-why-choose-us reveal-init" id="why-choose-us" ref={whyUsRef}>
         <div className="container">
           <div className="section-header-editorial center reveal-init">
-            <div className="eyebrow-pill teal">Why SAI International?</div>
-            <h2 className="section-title">Trusted by Thousands Across the Globe</h2>
-            <p className="section-lead">From Kadapa to the world — here's why families and businesses choose us for their most precious shipments.</p>
+            <div className="eyebrow-pill teal">{wc.eyebrow || 'Why SAI International?'}</div>
+            <h2 className="section-title">{wc.heading || 'Trusted by Thousands Across the Globe'}</h2>
+            <p className="section-lead">{wc.lead || "From Kadapa to the world — here's why families and businesses choose us for their most precious shipments."}</p>
           </div>
           <div className="why-choose-grid">
-            {WHY_CHOOSE_US.map((item, i) => (
+            {(Array.isArray(wc.features) && wc.features.length ? wc.features : WHY_CHOOSE_US).map((item, i) => (
               <div key={item.title} className={`why-choose-card reveal-init stagger-${(i % 3) + 1}`}>
                 <div className="why-choose-icon-wrap">
                   <i className={`fa-solid ${item.icon}`}></i>

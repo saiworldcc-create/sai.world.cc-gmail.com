@@ -17,11 +17,12 @@ import StaffManager from './panels/StaffManager';
 import CustomersManager from './panels/CustomersManager';
 import AdminCreateShipment from './AdminCreateShipment';
 import RateManager from './panels/RateManager';
+import DomesticPriceManager from './panels/DomesticPriceManager';
 import EcommerceManager from './panels/EcommerceManager';
 import DispatchManager from './panels/DispatchManager';
 import EnterpriseAWBManager from './panels/EnterpriseAWBManager';
 import AdminFleet from './panels/AdminFleet'; // Phase 12
-import { getNewOrderCount, getAdminNotifications, markNotificationsRead } from '../../services/api';
+import { getNewOrderCount, getAdminNotifications, markNotificationsRead, socketOrigin } from '../../services/api';
 
 const getNavGroups = (role) => {
   const isSuper = role === 'super-admin';
@@ -38,23 +39,24 @@ const getNavGroups = (role) => {
       icon: 'fa-box-archive',
       items: [
         { path: '/admin/shipments', icon: 'fa-box-open', label: 'Shipments' },
-        { path: '/admin/create-shipment', icon: 'fa-truck-fast', label: 'Create Shipment' },
+        { path: '/admin/create-shipment', icon: 'fa-truck-fast', label: 'Create shipment' },
         { path: '/admin/enterprise-awb', icon: 'fa-globe', label: 'Enterprise AWB' },
-        { path: '/admin/dispatch', icon: 'fa-map-location-dot', label: 'Fleet Dispatch' },
-        { path: '/admin/fleet', icon: 'fa-truck', label: 'Asset Management' },
+        { path: '/admin/dispatch', icon: 'fa-map-location-dot', label: 'Dispatch' },
+        { path: '/admin/fleet', icon: 'fa-truck', label: 'Vehicles' },
         { path: '/admin/bookings', icon: 'fa-calendar-check', label: 'Bookings' },
-        { path: '/admin/rate-manager', icon: 'fa-file-invoice-dollar', label: 'Rate Manager' },
-        ...(isSuper ? [{ path: '/admin/customers', icon: 'fa-users', label: 'Customers Data' }] : []),
+        ...(isSuper ? [{ path: '/admin/rate-manager', icon: 'fa-file-invoice-dollar', label: 'International rates' }] : []),
+        ...(isSuper ? [{ path: '/admin/domestic-prices', icon: 'fa-indian-rupee-sign', label: 'Domestic prices' }] : []),
+        ...(isSuper ? [{ path: '/admin/customers', icon: 'fa-users', label: 'Customers' }] : []),
         ...(isSuper ? [{ path: '/admin/ecommerce', icon: 'fa-store', label: 'E-Commerce' }] : [])
       ]
     },
     {
-      group: 'Content & Media',
+      group: 'Website',
       icon: 'fa-laptop-file',
       items: [
-        ...(isSuper ? [{ path: '/admin/pages', icon: 'fa-file-pen', label: 'Page Editor' }] : []),
-        ...(isSuper ? [{ path: '/admin/branding', icon: 'fa-palette', label: 'Branding & Logo' }] : []),
-        ...(isSuper ? [{ path: '/admin/media', icon: 'fa-images', label: 'Media Library' }] : [])
+        ...(isSuper ? [{ path: '/admin/pages', icon: 'fa-file-pen', label: 'Page editor' }] : []),
+        ...(isSuper ? [{ path: '/admin/branding', icon: 'fa-palette', label: 'Branding & logo' }] : []),
+        ...(isSuper ? [{ path: '/admin/media', icon: 'fa-images', label: 'Media library' }] : [])
       ]
     },
     {
@@ -62,48 +64,51 @@ const getNavGroups = (role) => {
       icon: 'fa-shield-halved',
       items: [
         { path: '/admin/messages', icon: 'fa-envelope', label: 'Messages' },
-        ...(isSuper ? [{ path: '/admin/contact-settings', icon: 'fa-address-book', label: 'Contact & Branches' }] : []),
-        ...(isSuper ? [{ path: '/admin/staff', icon: 'fa-users-gear', label: 'Staff Management' }] : []),
+        ...(isSuper ? [{ path: '/admin/contact-settings', icon: 'fa-address-book', label: 'Contact & branches' }] : []),
+        ...(isSuper ? [{ path: '/admin/staff', icon: 'fa-users-gear', label: 'Staff' }] : []),
         { path: '/admin/settings', icon: 'fa-gear', label: 'Settings' }
       ]
     }
   ].filter(g => g.items.length > 0);
 };
 
+// Pages only the super admin may open (the menu hides them; this also covers typed addresses)
+function SuperOnly({ isSuper, children }) {
+  if (isSuper) return children;
+  return (
+    <div className="as-card as-empty" style={{ maxWidth: 520, margin: '40px auto' }}>
+      <i className="fa-solid fa-lock" aria-hidden="true"></i>
+      <h3 style={{ margin: '4px 0 6px', color: 'var(--as-ink)' }}>Super admin only</h3>
+      <p>This page can only be opened by the super admin. Please ask them if you need a change here.</p>
+      <Link to="/admin/dashboard" className="btn btn-teal btn-sm" style={{ marginTop: 14, display: 'inline-flex' }}>Back to overview</Link>
+    </div>
+  );
+}
+
+const ROLE_LABELS = { 'super-admin': 'Super admin', 'branch-manager': 'Branch manager', 'customs-officer': 'Customs officer', 'delivery-agent': 'Delivery agent' };
+
 const getNavItems = (role) => getNavGroups(role).flatMap(g => g.items);
 
 export default function AdminDashboard() {
   const { admin, logout } = useAdminAuth();
+  const isSuperAdmin = admin?.role === 'super-admin';
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 900);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [openGroup, setOpenGroup] = useState('');
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
-
-  useEffect(() => {
-    const groups = getNavGroups(admin?.role);
-    for (const g of groups) {
-      if (g.items.some(i => location.pathname.startsWith(i.path))) {
-        setOpenGroup(g.group);
-        break;
-      }
-    }
-  }, [location.pathname, admin]);
 
   // Phase 2: Enterprise WebSockets Integration
   useEffect(() => {
     if (!admin) return;
     
     // Connect to WebSocket Server
-    const socket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000');
-    
+    // The server only sends staff alerts to connections that carry a valid admin login
+    const socket = io(socketOrigin(), { auth: { token: localStorage.getItem('sai_admin_token') || '' } });
+
     socket.on('connect', () => {
-      console.log('🟢 Connected to Enterprise WebSocket Stream');
-      if (admin.role === 'super-admin' || admin.role === 'branch-manager') {
-        socket.emit('admin_join');
-      }
+      socket.emit('admin_join');
     });
 
     socket.on('new_notification', (newNotif) => {
@@ -116,10 +121,6 @@ export default function AdminDashboard() {
       }
     });
 
-    socket.on('admin_fleet_update', (data) => {
-      // Instantly updates the Fleet Dispatch map (if implemented)
-      console.log('🚚 Live Fleet GPS Ping:', data);
-    });
 
     return () => {
       socket.disconnect();
@@ -178,112 +179,61 @@ export default function AdminDashboard() {
     logout();
   };
 
+  const navGroups = getNavGroups(admin?.role);
+  const currentItem = getNavItems(admin?.role).find(n => location.pathname.startsWith(n.path));
+  const roleLabel = ROLE_LABELS[admin?.role] || 'Staff';
+  const closeOnMobile = () => { if (window.innerWidth <= 900) setSidebarOpen(false); };
+
   return (
-    <div className={`admin-layout${sidebarOpen ? ' sidebar-open' : ' sidebar-collapsed'}`}>
+    <div className={`admin-layout admin-sky${sidebarOpen ? ' sidebar-open' : ' sidebar-collapsed'}`}>
+      {sidebarOpen && <div className="as-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
       {/* Sidebar */}
       <aside className="admin-sidebar">
         <div className="admin-sidebar-header">
-          <Link to="/admin/dashboard" className="admin-sidebar-logo" title="SAI International Couriers">
-            <div className="admin-sidebar-logo-box">
-              <img 
-                src="/assets/images/sai_logo_transparent.png" 
-                alt="SAI International Couriers" 
-                className="admin-sidebar-logo-img" 
-              />
-            </div>
+          <Link to="/admin/dashboard" className="admin-sidebar-logo" title="Sai International Couriers" onClick={closeOnMobile}>
+            <img src="/assets/images/sai_logo_transparent.png" alt="Sai International" className="admin-sidebar-logo-img" />
+            {sidebarOpen && <span className="as-brand-tag">Admin</span>}
           </Link>
-          <button className="admin-sidebar-toggle" onClick={() => setSidebarOpen(p => !p)} title={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}>
-            <i className={`fa-solid fa-chevron-${sidebarOpen ? 'left' : 'right'}`}></i>
+          <button className="admin-sidebar-toggle" onClick={() => setSidebarOpen(p => !p)} title={sidebarOpen ? 'Collapse menu' : 'Expand menu'} aria-label={sidebarOpen ? 'Collapse menu' : 'Expand menu'}>
+            <i className={`fa-solid fa-angles-${sidebarOpen ? 'left' : 'right'}`}></i>
           </button>
         </div>
 
-        <nav className="admin-sidebar-nav" style={{ padding: '1rem 0.5rem' }}>
-          {getNavGroups(admin?.role).map((group, idx) => {
-            if (group.group === 'Dashboard') {
-              return group.items.map(item => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`admin-nav-link${location.pathname.startsWith(item.path) ? ' active' : ''}`}
-                  title={!sidebarOpen ? item.label : ''}
-                  style={{ marginBottom: '0.5rem' }}
-                >
-                  <i className={`fa-solid ${item.icon}`}></i>
-                  {sidebarOpen && <span>{item.label}</span>}
-                </Link>
-              ));
-            }
-
-            const isActiveGroup = group.items.some(i => location.pathname.startsWith(i.path));
-            const isOpen = openGroup === group.group || !sidebarOpen;
-
-            return (
-              <div key={idx} className="admin-nav-group-wrapper" style={{ marginBottom: '0.5rem' }}>
-                {sidebarOpen && (
-                  <button 
-                    onClick={() => setOpenGroup(isOpen ? '' : group.group)}
-                    className={`admin-nav-link ${(isActiveGroup && !isOpen) ? 'active-group-closed' : ''}`}
-                    style={{ 
-                      justifyContent: 'space-between', 
-                      background: (isActiveGroup && !isOpen) ? 'rgba(255,255,255,0.05)' : 'none',
-                      color: isActiveGroup ? '#FFF' : '#B4CCE0'
-                    }}
+        <nav className="admin-sidebar-nav">
+          {navGroups.map(group => (
+            <div key={group.group} className="as-nav-group">
+              {group.group !== 'Dashboard' && (sidebarOpen ? <div className="as-nav-label">{group.group}</div> : <div className="as-nav-sep" />)}
+              {group.items.map(item => {
+                const active = location.pathname.startsWith(item.path);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={closeOnMobile}
+                    className={`admin-nav-link${active ? ' active' : ''}`}
+                    title={!sidebarOpen ? item.label : undefined}
+                    aria-current={active ? 'page' : undefined}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                      <i className={`fa-solid ${group.icon}`}></i>
-                      <span>{group.group}</span>
-                    </div>
-                    <i className={`fa-solid fa-chevron-${isOpen ? 'up' : 'down'}`} style={{ fontSize: '0.7rem', opacity: 0.6 }}></i>
-                  </button>
-                )}
-                
-                {isOpen && (
-                  <div className="admin-group-items" style={{ 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    gap: '0.15rem',
-                    paddingLeft: sidebarOpen ? '2rem' : '0',
-                    marginTop: sidebarOpen ? '0.2rem' : '0'
-                  }}>
-                    {group.items.map(item => (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        className={`admin-nav-link${location.pathname.startsWith(item.path) ? ' active' : ''}`}
-                        title={!sidebarOpen ? item.label : ''}
-                      >
-                        <i className={`fa-solid ${item.icon}`}></i>
-                        {sidebarOpen && <span>{item.label}</span>}
-                        {item.label === 'E-Commerce' && newOrderCount > 0 && (
-                          <span style={{
-                            background: '#EF4444', color: '#FFF', borderRadius: '10px',
-                            padding: '1px 7px', fontSize: '0.65rem', fontWeight: '800',
-                            marginLeft: 'auto', minWidth: '18px', textAlign: 'center',
-                            animation: 'pulse 2s infinite',
-                          }}>{newOrderCount}</span>
-                        )}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          }, document.body)}
+                    <i className={`fa-solid ${item.icon}`}></i>
+                    {sidebarOpen && <span>{item.label}</span>}
+                    {item.label === 'E-Commerce' && newOrderCount > 0 && (
+                      <span className="as-nav-count">{newOrderCount}</span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="admin-sidebar-footer">
-          <Link to="/" target="_blank" className="admin-nav-link" title="View Site">
+          <Link to="/" target="_blank" className="admin-nav-link" title={!sidebarOpen ? 'View website' : undefined}>
             <i className="fa-solid fa-arrow-up-right-from-square"></i>
-            {sidebarOpen && <span>View Site</span>}
+            {sidebarOpen && <span>View website</span>}
           </Link>
-          <button 
-            type="button" 
-            onClick={() => setShowLogoutModal(true)} 
-            className="admin-nav-link admin-logout-btn" 
-            title="Logout"
-          >
+          <button type="button" onClick={() => setShowLogoutModal(true)} className="admin-nav-link admin-logout-btn" title={!sidebarOpen ? 'Log out' : undefined}>
             <i className="fa-solid fa-right-from-bracket"></i>
-            {sidebarOpen && <span>Logout</span>}
+            {sidebarOpen && <span>Log out</span>}
           </button>
         </div>
       </aside>
@@ -293,62 +243,40 @@ export default function AdminDashboard() {
         {/* Topbar */}
         <header className="admin-topbar">
           <div className="admin-topbar-left">
-            <button className="admin-mobile-toggle" onClick={() => setSidebarOpen(p => !p)}>
+            <button className="admin-mobile-toggle" onClick={() => setSidebarOpen(p => !p)} aria-label="Open menu">
               <i className="fa-solid fa-bars"></i>
             </button>
-            <h2 className="admin-page-title">
-              {getNavItems(admin?.role).find(n => location.pathname.startsWith(n.path))?.label || 'Admin'}
-            </h2>
+            <div>
+              <h2 className="admin-page-title">{currentItem?.label || 'Admin'}</h2>
+              <div className="as-crumb">{(currentItem && navGroups.find(g => g.items.some(i => i.path === currentItem.path))?.group) || 'Sai Admin'}</div>
+            </div>
           </div>
-          <div className="admin-topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <div className="admin-topbar-right">
             {/* Notification Bell */}
-            <div style={{ position: 'relative' }}>
-              <button 
-                onClick={handleOpenNotifications}
-                style={{
-                  background: 'transparent', border: 'none', fontSize: '1.2rem', color: '#7091A8',
-                  cursor: 'pointer', position: 'relative', padding: '0.4rem', transition: 'color 0.2s',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}
-              >
+            <div className="as-notif">
+              <button className="as-icon-btn" onClick={handleOpenNotifications} aria-label="Notifications" title="Notifications">
                 <i className="fa-regular fa-bell"></i>
-                {unreadNotifs > 0 && (
-                  <span style={{
-                    position: 'absolute', top: '2px', right: '4px', background: '#EF4444',
-                    color: '#FFF', fontSize: '0.6rem', fontWeight: 800, padding: '2px 5px',
-                    borderRadius: '10px', border: '2px solid #FFF', animation: 'pulse 2s infinite'
-                  }}>
-                    {unreadNotifs}
-                  </span>
-                )}
+                {unreadNotifs > 0 && <span className="as-badge">{unreadNotifs > 9 ? '9+' : unreadNotifs}</span>}
               </button>
 
-              {/* Dropdown */}
               {showNotifDropdown && (
                 <>
-                  <div style={{ position: 'fixed', inset: 0, zIndex: 998 }} onClick={() => setShowNotifDropdown(false)} />
-                  <div style={{
-                    position: 'absolute', top: 'calc(100% + 10px)', right: '-10px', width: '360px',
-                    background: '#FFF', borderRadius: '14px', boxShadow: '0 12px 48px rgba(0,0,0,0.15)',
-                    border: '1px solid #E8EDF2', zIndex: 999, overflow: 'hidden',
-                    animation: 'slideInRight 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
-                  }}>
-                    <div style={{ padding: '1rem 1.2rem', background: '#FAFBFC', borderBottom: '1px solid #E8EDF2', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h4 style={{ margin: 0, fontSize: '1rem', color: '#1E3446', fontWeight: 800 }}><i className="fa-solid fa-bell" style={{ marginRight: '0.5rem', color: '#3C9290' }}></i>Notifications</h4>
-                      <span style={{ fontSize: '0.75rem', color: '#A0B0C0', fontWeight: 600 }}>{notifications.filter(n => !n.isRead).length} new</span>
+                  <div className="as-click-away" onClick={() => setShowNotifDropdown(false)} />
+                  <div className="as-notif-panel">
+                    <div className="as-notif-head">
+                      <h4>Notifications</h4>
+                      <span>{notifications.filter(n => !n.isRead).length} new</span>
                     </div>
-                    <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                    <div className="as-notif-list">
                       {notifications.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#A0B0C0', fontSize: '0.9rem' }}>
-                          <i className="fa-regular fa-bell-slash" style={{ fontSize: '2rem', marginBottom: '0.8rem', opacity: 0.5, display: 'block' }}></i>
-                          <p style={{ margin: 0 }}>You're all caught up!</p>
+                        <div className="as-notif-empty">
+                          <i className="fa-regular fa-bell-slash"></i>
+                          <p>You're all caught up</p>
                         </div>
                       ) : (
                         notifications.map(notif => {
                           const isUnread = !notif.isRead;
-                          const now = Date.now();
-                          const created = new Date(notif.createdAt).getTime();
-                          const diffSec = Math.floor((now - created) / 1000);
+                          const diffSec = Math.floor((Date.now() - new Date(notif.createdAt).getTime()) / 1000);
                           let timeAgo;
                           if (diffSec < 60) timeAgo = 'Just now';
                           else if (diffSec < 3600) timeAgo = `${Math.floor(diffSec / 60)} min ago`;
@@ -357,30 +285,14 @@ export default function AdminDashboard() {
                           else timeAgo = new Date(notif.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
                           return (
-                            <div key={notif._id} style={{
-                              padding: '0.9rem 1.2rem', borderBottom: '1px solid #F1F4F7',
-                              background: isUnread ? 'linear-gradient(90deg, #E6FAF9 0%, #F4FCFC 30%, #FFF 100%)' : '#FFF',
-                              borderLeft: isUnread ? '3px solid #3C9290' : '3px solid transparent',
-                              transition: 'all 0.3s', position: 'relative'
-                            }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                  {isUnread && (
-                                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3C9290', display: 'inline-block', flexShrink: 0, boxShadow: '0 0 6px rgba(60,146,144,0.5)' }}></span>
-                                  )}
-                                  <strong style={{ fontSize: '0.85rem', color: isUnread ? '#1E3446' : '#4A6B82', fontWeight: isUnread ? 800 : 600 }}>{notif.title}</strong>
-                                </div>
-                                <span style={{ fontSize: '0.7rem', color: isUnread ? '#3C9290' : '#A0B0C0', fontWeight: isUnread ? 600 : 400, whiteSpace: 'nowrap', marginLeft: '0.5rem' }}>
-                                  <i className="fa-regular fa-clock" style={{ marginRight: '0.25rem', fontSize: '0.65rem' }}></i>{timeAgo}
-                                </span>
+                            <div key={notif._id} className={`as-notif-item${isUnread ? ' unread' : ''}`}>
+                              <div className="as-notif-row">
+                                <strong>{notif.title}</strong>
+                                <span>{timeAgo}</span>
                               </div>
-                              <p style={{ margin: 0, fontSize: '0.8rem', color: '#7091A8', lineHeight: 1.45, paddingLeft: isUnread ? '1.1rem' : 0 }}>
-                                {notif.message}
-                              </p>
+                              <p>{notif.message}</p>
                               {notif.link && (
-                                <Link to={notif.link} onClick={() => setShowNotifDropdown(false)} style={{ display: 'inline-block', marginTop: '0.5rem', fontSize: '0.75rem', color: '#3C9290', fontWeight: 700, textDecoration: 'none', paddingLeft: isUnread ? '1.1rem' : 0 }}>
-                                  View Details &rarr;
-                                </Link>
+                                <Link to={notif.link} onClick={() => setShowNotifDropdown(false)}>View details →</Link>
                               )}
                             </div>
                           );
@@ -392,22 +304,12 @@ export default function AdminDashboard() {
               )}
             </div>
             <div className="admin-user-badge">
-              <div className="admin-user-avatar">{admin?.name?.[0] || 'A'}</div>
-              <div>
+              <div className="admin-user-avatar">{admin?.name?.[0]?.toUpperCase() || 'A'}</div>
+              <div className="as-user-text">
                 <div className="admin-user-name">{admin?.name}</div>
-                <div className="admin-user-role">{admin?.role}</div>
+                <div className="admin-user-role">{roleLabel}</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowLogoutModal(true)}
-              className="admin-btn admin-btn-sm admin-btn-outline"
-              title="Sign Out"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-            >
-              <i className="fa-solid fa-right-from-bracket" style={{ color: '#E74C3C' }}></i>
-              <span>Logout</span>
-            </button>
           </div>
         </header>
 
@@ -415,8 +317,8 @@ export default function AdminDashboard() {
         <main className="admin-content">
           <Routes>
             <Route path="dashboard" element={<AdminHome />} />
-            <Route path="pages" element={<PageEditor />} />
-            <Route path="pages/:page" element={<PageEditor />} />
+            <Route path="pages" element={<SuperOnly isSuper={isSuperAdmin}><PageEditor /></SuperOnly>} />
+            <Route path="pages/:page" element={<SuperOnly isSuper={isSuperAdmin}><PageEditor /></SuperOnly>} />
             <Route path="shipments" element={<ShipmentsManager />} />
             <Route path="create-shipment" element={<AdminCreateShipment />} />
             <Route path="enterprise-awb" element={<EnterpriseAWBManager />} />
@@ -424,14 +326,15 @@ export default function AdminDashboard() {
             <Route path="fleet" element={<AdminFleet />} />
             <Route path="bookings" element={<BookingsManager />} />
             <Route path="messages" element={<MessagesManager />} />
-            <Route path="media" element={<MediaLibrary />} />
-            <Route path="branding" element={<BrandingManager />} />
-            <Route path="contact-settings" element={<ContactManager />} />
-            <Route path="customers" element={<CustomersManager />} />
-            <Route path="staff" element={<StaffManager />} />
+            <Route path="media" element={<SuperOnly isSuper={isSuperAdmin}><MediaLibrary /></SuperOnly>} />
+            <Route path="branding" element={<SuperOnly isSuper={isSuperAdmin}><BrandingManager /></SuperOnly>} />
+            <Route path="contact-settings" element={<SuperOnly isSuper={isSuperAdmin}><ContactManager /></SuperOnly>} />
+            <Route path="customers" element={<SuperOnly isSuper={isSuperAdmin}><CustomersManager /></SuperOnly>} />
+            <Route path="staff" element={<SuperOnly isSuper={isSuperAdmin}><StaffManager /></SuperOnly>} />
             <Route path="settings" element={<AdminSettings />} />
-            <Route path="rate-manager" element={<RateManager />} />
-            <Route path="ecommerce" element={<EcommerceManager />} />
+            <Route path="rate-manager" element={<SuperOnly isSuper={isSuperAdmin}><RateManager /></SuperOnly>} />
+            <Route path="domestic-prices" element={<SuperOnly isSuper={isSuperAdmin}><DomesticPriceManager /></SuperOnly>} />
+            <Route path="ecommerce" element={<SuperOnly isSuper={isSuperAdmin}><EcommerceManager /></SuperOnly>} />
             <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
           </Routes>
         </main>
@@ -453,9 +356,9 @@ export default function AdminDashboard() {
             <div className="admin-logout-icon-wrap">
               <i className="fa-solid fa-right-from-bracket"></i>
             </div>
-            <h3 id="logout-modal-title" className="admin-logout-title">Confirm Logout</h3>
+            <h3 id="logout-modal-title" className="admin-logout-title">Log out?</h3>
             <p className="admin-logout-desc">
-              Are you sure you want to sign out of the SAI Admin Portal? Any unsaved changes in the page editor will be discarded.
+              You will need to sign in again. Unsaved changes in the page editor will be lost.
             </p>
             <div className="admin-logout-actions">
               <button 
@@ -471,7 +374,7 @@ export default function AdminDashboard() {
                 className="admin-btn admin-btn-danger" 
                 onClick={handleConfirmLogout}
               >
-                <i className="fa-solid fa-arrow-right-from-bracket"></i> Yes, Log Out
+                Log out
               </button>
             </div>
           </div>

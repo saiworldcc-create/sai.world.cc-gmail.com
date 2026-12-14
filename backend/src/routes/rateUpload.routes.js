@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
-const { protect } = require('../middleware/auth');
+const { protect, restrictTo } = require('../middleware/auth');
 const rateUploadController = require('../controllers/rateUpload.controller');
 
 const upload = multer({
@@ -20,7 +20,7 @@ const upload = multer({
   },
 });
 
-router.post('/upload', protect, upload.single('rateFile'), rateUploadController.uploadRates);
-router.post('/apply', protect, rateUploadController.applyRates);
+router.post('/upload', protect, restrictTo('super-admin'), upload.single('rateFile'), rateUploadController.uploadRates);
+router.post('/apply', protect, restrictTo('super-admin'), rateUploadController.applyRates);
 
 module.exports = router;

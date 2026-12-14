@@ -10,7 +10,7 @@ const requestBuckets = new Map();
 setInterval(() => {
   const now = Date.now();
   for (const [key, bucket] of requestBuckets.entries()) {
-    if (now - bucket.resetTime > 60000) {
+    if (now > bucket.resetTime) {
       requestBuckets.delete(key);
     }
   }
@@ -30,12 +30,12 @@ function createRateLimiter(options = {}) {
 
   return (req, res, next) => {
     // Determine client identifier (IP address or fallback)
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0].trim() ||
-      req.connection?.remoteAddress ||
-      req.socket?.remoteAddress ||
-      'unknown_client';
+    // req.ip honours 'trust proxy' (the real address from Render), so a faked header can't dodge the limit
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown_client';
+    const who = options.keyBy ? options.keyBy(req) : clientIp;
+    if (!who) return next();
 
-    const routeKey = `${options.name || 'general'}_${clientIp}`;
+    const routeKey = `${options.name || 'general'}_${who}`;
     const now = Date.now();
 
     let bucket = requestBuckets.get(routeKey);
@@ -102,6 +102,23 @@ module.exports = {
     windowMs: 5 * 60 * 1000,
     max: 15,
     message: 'Too many login attempts. Please wait 5 minutes before trying again.'
+  }),
+
+  // Per account: 10 login attempts / 15 mins for one email address, from any number of places
+  accountLimiter: createRateLimiter({
+    name: 'auth_account',
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    keyBy: (req) => String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 200),
+    message: 'Too many login attempts for this account. Please wait 15 minutes or reset your password.'
+  }),
+
+  // Sign-up and contact forms: 10 / hour
+  formLimiter: createRateLimiter({
+    name: 'forms',
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: 'Too many submissions. Please try again later or call us.'
   }),
 
   createRateLimiter,

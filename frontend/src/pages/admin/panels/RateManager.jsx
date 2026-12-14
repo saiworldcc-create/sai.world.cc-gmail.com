@@ -211,8 +211,8 @@ export default function RateManager() {
       <div className="admin-panel-content">
         <div className="admin-welcome-banner">
           <div>
-            <h2>Rate Manager</h2>
-            <p>Loading rate tables...</p>
+            <h2>International rates</h2>
+            <p>Loading rate tables…</p>
           </div>
         </div>
         <div style={{ textAlign: 'center', padding: '3rem' }}>
@@ -278,7 +278,7 @@ export default function RateManager() {
                     <i className="fa-solid fa-file-arrow-up"></i>
                   </div>
                   <p className="rate-upload-text">
-                    Drag & drop your <strong style={{ color: '#3C9290' }}>{uploadCarrier === 'self' ? 'Sai Self' : uploadCarrier?.toUpperCase()}</strong> rate sheet here
+                    Drag & drop your <strong style={{ color: '#1D4ED8' }}>{uploadCarrier === 'self' ? 'Sai Self' : uploadCarrier?.toUpperCase()}</strong> rate sheet here
                   </p>
                   <p className="rate-upload-subtext">or click to browse</p>
                   <div className="rate-upload-formats">
@@ -363,7 +363,7 @@ export default function RateManager() {
             {/* Summary Card */}
             <div className="rate-preview-summary">
               <div className="rate-preview-stat">
-                <div className="rate-preview-stat-icon" style={{ background: 'rgba(60,146,144,0.12)', color: 'var(--accent-teal)' }}>
+                <div className="rate-preview-stat-icon" style={{ background: 'rgba(29, 78, 216,0.12)', color: 'var(--accent-teal)' }}>
                   <i className="fa-solid fa-layer-group"></i>
                 </div>
                 <div>
@@ -381,7 +381,7 @@ export default function RateManager() {
                 </div>
               </div>
               <div className="rate-preview-stat">
-                <div className="rate-preview-stat-icon" style={{ background: 'rgba(30,52,70,0.1)', color: '#1E3446' }}>
+                <div className="rate-preview-stat-icon" style={{ background: 'rgba(30,52,70,0.1)', color: '#0F172A' }}>
                   <i className="fa-solid fa-file-lines"></i>
                 </div>
                 <div>
@@ -397,7 +397,7 @@ export default function RateManager() {
               <div className="rate-zone-chips">
                 {parsed.regions 
                   ? Array.from(new Set(Object.values(parsed.regions))).sort().map((reg, i) => (
-                      <span key={i} className="rate-zone-chip" style={{ background: '#3C9290', color: 'white', fontWeight: 'bold' }}>{reg}</span>
+                      <span key={i} className="rate-zone-chip" style={{ background: '#1D4ED8', color: 'white', fontWeight: 'bold' }}>{reg}</span>
                     ))
                   : parsed.zones.map((z, i) => (
                       <span key={i} className="rate-zone-chip">{z}</span>
@@ -428,7 +428,7 @@ export default function RateManager() {
                     ))}
                     {Object.keys(parsed.rates[firstZone] || {}).length > 15 && (
                       <tr>
-                        <td colSpan={previewZones.length + 1} style={{ textAlign: 'center', color: '#7091A8', fontStyle: 'italic' }}>
+                        <td colSpan={previewZones.length + 1} style={{ textAlign: 'center', color: '#64748B', fontStyle: 'italic' }}>
                           ... and {Object.keys(parsed.rates[firstZone]).length - 15} more weight brackets
                         </td>
                       </tr>
@@ -609,7 +609,7 @@ export default function RateManager() {
         <div className="rate-grid-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'white', padding: '0.5rem 1rem', borderRadius: '6px', border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-              <i className="fa-solid fa-location-dot" style={{ color: '#3C9290' }}></i>
+              <i className="fa-solid fa-location-dot" style={{ color: '#1D4ED8' }}></i>
               <input 
                 type="text" 
                 placeholder="Zipcode enter here" 
@@ -632,7 +632,7 @@ export default function RateManager() {
               {regionsList.map(reg => (
                 <React.Fragment key={reg}>
                   <tr className="region-header-row">
-                    <td colSpan={weightKeys.length + 1} style={{ background: '#3C9290', color: 'white', textAlign: 'center', fontWeight: 'bold', letterSpacing: '2px', padding: '0.6rem' }}>
+                    <td colSpan={weightKeys.length + 1} style={{ background: '#1D4ED8', color: 'white', textAlign: 'center', fontWeight: 'bold', letterSpacing: '2px', padding: '0.6rem' }}>
                       {reg}
                     </td>
                   </tr>
@@ -714,8 +714,8 @@ export default function RateManager() {
     <div className="admin-panel-content">
       <div className="admin-welcome-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2>Rate Manager</h2>
-          <p>Manage base shipping prices directly from this spreadsheet view.</p>
+          <h2>International rates</h2>
+          <p>Base prices (before profit margin) for each service, by weight and zone.</p>
         </div>
         <div className="rate-banner-actions">
           <button 
