@@ -134,11 +134,11 @@ export default function EcommerceLogisticsPage() {
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           
           {/* Top Header inside E-commerce area */}
-          <header style={{ 
+          <header className="shop-toolbar" style={{ 
             background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(10px)', padding: '1.2rem 2.5rem',
             borderBottom: '1px solid #E8EDF2', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
           }}>
-            <div style={{ position: 'relative', flex: '1', maxWidth: '400px' }}>
+            <div className="shop-toolbar-search" style={{ position: 'relative', flex: '1', maxWidth: '400px' }}>
               <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#A0B0C0' }}></i>
               <input
                 type="text" placeholder={`Search in ${activeCategory}...`} value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
@@ -151,7 +151,7 @@ export default function EcommerceLogisticsPage() {
               />
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+            <div className="shop-toolbar-actions" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
               {/* My Orders Button */}
               <button onClick={() => navigate('/dashboard')}
                 style={{
@@ -188,7 +188,7 @@ export default function EcommerceLogisticsPage() {
           </header>
 
           {/* Dynamic Products Grid */}
-          <div style={{ padding: '2.5rem', background: '#F8FAFB' }}>
+          <div className="shop-products-area" style={{ padding: '2.5rem', background: '#F8FAFB' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '2rem' }}>
               <h1 style={{ fontSize: '2rem', color: activeCategoryData.color, margin: 0, fontWeight: 800 }}>
                 {activeCategory}

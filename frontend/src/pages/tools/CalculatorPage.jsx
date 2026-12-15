@@ -85,7 +85,7 @@ export default function CalculatorPage() {
                 }}>
                   {step > num ? <i className="fa-solid fa-check"></i> : num}
                 </div>
-                <span style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: step >= num ? '#1E3446' : '#A0B0C0', fontWeight: 600 }}>
+                <span style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: step >= num ? '#3CC8C8' : '#A0B0C0', fontWeight: 600 }}>
                   {num === 1 ? 'Destination' : num === 2 ? 'Dimensions' : 'Quote'}
                 </span>
               </div>

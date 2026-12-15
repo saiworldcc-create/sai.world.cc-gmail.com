@@ -451,3 +451,21 @@
 .as-map-note { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 500; background: rgba(255,255,255,0.95); border: 1px solid var(--as-line); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--as-text); display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 12px rgba(15,23,42,0.08); }
 .as-map-note i { color: var(--as-primary); }
 .as-dispatch-actions .btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+/* Phones: admin forms go one box per row, nothing runs off the screen */
+@media (max-width: 640px) {
+  .admin-sky .admin-content { padding: 16px 12px 40px; }
+  .admin-sky .admin-content form [style*="grid-template-columns"],
+  .admin-sky .admin-content .admin-panel-content > div > [style*="grid-template-columns"],
+  .admin-sky .admin-content [style*="grid-template-columns: 1fr 1fr"],
+  .admin-sky .admin-content [style*="grid-template-columns: repeat(4"] {
+    grid-template-columns: 1fr !important;
+  }
+  .admin-sky .admin-content input, .admin-sky .admin-content select, .admin-sky .admin-content textarea { max-width: 100%; min-width: 0; }
+  .admin-sky .admin-content .admin-panel-content, .admin-sky .admin-content .as-staff-grid > * { min-width: 0; max-width: 100%; }
+}
+
+/* Main + side column screens (e.g. Contact & branches): stack on tablets and phones */
+@media (max-width: 1000px) {
+  .admin-sky .as-main-side { grid-template-columns: minmax(0, 1fr) !important; }
+}

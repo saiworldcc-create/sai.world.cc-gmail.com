@@ -94,7 +94,7 @@ export default function ContactManager() {
       {msg && <div className="admin-save-msg success">{msg}</div>}
       {error && <div className="admin-save-msg error"><i className="fa-solid fa-triangle-exclamation"></i> {error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '2rem', alignItems: 'start' }}>
+      <div className="as-main-side" style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '2rem', alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
           
           {/* Global Contact Info */}

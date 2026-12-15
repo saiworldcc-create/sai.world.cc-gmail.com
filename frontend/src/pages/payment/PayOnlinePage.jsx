@@ -199,7 +199,7 @@ export default function PayOnlinePage() {
               disabled={processing}
               style={{ width: '100%', maxWidth: '360px', justifyContent: 'center', padding: '0.9rem 1.5rem', fontSize: '1rem' }}
             >
-              <i className="fa-solid fa-lock"></i> {processing ? 'Opening payment…' : `Pay ₹${Number(amount || 0).toLocaleString('en-IN')} securely`}
+              <i className="fa-solid fa-lock"></i> {processing ? 'Opening payment…' : Number(amount) > 0 ? `Pay ₹${Number(amount).toLocaleString('en-IN')} securely` : 'Pay securely'}
             </button>
             <p style={{ margin: '1rem 0 0', color: '#94A3B8', fontSize: '0.8rem' }}>
               Your booking is marked as paid only after Razorpay confirms the payment.
