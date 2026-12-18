@@ -89,3 +89,72 @@
   .lt-rider-pulse, .lt-live-dot { animation: none; }
   .lt-rider-arrow { transition: none; }
 }
+
+/* ---------- Bottom sheet: ETA, steps, partner card (Rapido-style) ---------- */
+.lt-sheet { display: block; }
+.lt-sheet-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lt-eta-pill {
+  flex: 0 0 auto; min-width: 64px; padding: 8px 10px; border-radius: 14px; text-align: center;
+  background: #0F2A44; color: #fff; line-height: 1;
+}
+.lt-eta-pill b { display: block; font-size: 1.5rem; font-weight: 800; }
+.lt-eta-pill span { font-size: 0.75rem; opacity: 0.85; }
+
+.lt-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 14px 0 12px; }
+.lt-steps li {
+  flex: 1; position: relative; padding-top: 10px; font-size: 0.78rem; font-weight: 600; color: #94A3B8;
+}
+.lt-steps li::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 4px; background: #E2E8F0;
+}
+.lt-steps li.is-done { color: #0F766E; }
+.lt-steps li.is-done::before { background: #14B8A6; }
+.lt-steps li.is-now { color: #0F2A44; }
+.lt-steps li.is-now::before { background: linear-gradient(90deg, #14B8A6 50%, #E2E8F0 50%); }
+
+.lt-partner {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px;
+  background: #F8FAFC; border: 1px solid #E2E8F0;
+}
+.lt-avatar {
+  flex: 0 0 48px; height: 48px; border-radius: 50%; background: #E11D48; color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 800;
+}
+.lt-partner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lt-partner-text strong { color: #0F2A44; font-size: 1.02rem; }
+.lt-partner-text span { color: #64748B; font-size: 0.85rem; }
+.lt-plate {
+  align-self: flex-start; margin-top: 4px; padding: 2px 8px; border-radius: 6px;
+  background: #FEF9C3; border: 1.5px solid #0F172A; color: #0F172A !important;
+  font-family: ui-monospace, Menlo, monospace; font-weight: 800; letter-spacing: 0.06em; font-size: 0.82rem !important;
+}
+.lt-call {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px;
+  background: #16A34A; color: #fff; font-weight: 700; text-decoration: none; min-height: 44px;
+}
+.lt-call:hover { background: #15803D; color: #fff; }
+.lt-call:focus-visible, .lt-back:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+.lt-updated { display: block; color: #64748B; font-size: 0.8rem; margin-top: 10px; }
+.lt-updated.lt-stale { color: #B45309; }
+
+/* ---------- Full-screen mode (customer app) ---------- */
+.lt-wrap.is-full {
+  position: fixed; inset: 0; z-index: 3000; margin: 0; border-radius: 0; border: 0;
+  display: flex; flex-direction: column; background: #E8EEF3;
+}
+.lt-wrap.is-full .lt-map { flex: 1; height: auto; min-height: 0; }
+.lt-wrap.is-full .lt-sheet {
+  position: relative; margin-top: -22px; z-index: 600; background: #fff;
+  border-radius: 22px 22px 0 0; box-shadow: 0 -8px 24px rgba(15, 42, 68, 0.15);
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.lt-grabber { display: block; width: 40px; height: 5px; border-radius: 5px; background: #CBD5E1; margin: 2px auto 10px; }
+.lt-back {
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 600;
+  width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: #0F2A44;
+  box-shadow: 0 2px 10px rgba(15, 42, 68, 0.22); font-size: 1.05rem; cursor: pointer;
+}
+.lt-wrap.is-full .lt-live { left: 70px; top: calc(22px + env(safe-area-inset-top)); }
+.lt-wrap.is-full .lt-recenter { bottom: 40px; }
+/* Full screen: keep the map credits above the bottom card */
+.lt-wrap.is-full .leaflet-bottom { bottom: 22px; }

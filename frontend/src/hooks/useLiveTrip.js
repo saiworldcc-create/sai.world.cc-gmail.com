@@ -21,8 +21,12 @@ export default function useLiveTrip(awb, stage, initialTrip, onStatusChange) {
     return () => socket.close();
   }, [awb, stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (stage !== 4) return null;
+  // A live trip exists while out for delivery (stage 4), or while the partner is on the way to pick up
+  // (the server sends liveTrip with phase 'pickup'), or as soon as a live position arrives.
+  if (!awb || stage >= 5) return null;
+  if (stage !== 4 && !initialTrip && !live) return null;
   return {
+    phase: live?.phase || initialTrip?.phase || 'delivery',
     ...(initialTrip || {}),
     ...(live ? { rider: live, eta: live.eta ?? initialTrip?.eta ?? null } : {}),
   };

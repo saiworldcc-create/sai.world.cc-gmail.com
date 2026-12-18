@@ -4,7 +4,7 @@ const EcomOrder = require('../models/EcomOrder');
 const Booking = require('../models/Booking');
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
-const { tripFor } = require('../services/liveTrip');
+const { tripFor, pickupTripFor } = require('../services/liveTrip');
 
 // Logged-in customer who made the booking for this AWB? (null when not logged in or not theirs)
 async function bookingOwnerId(req, awb) {
@@ -25,6 +25,21 @@ const townOnly = (addr) => {
   const parts = String(addr || '').split(',').map(x => x.trim()).filter(Boolean);
   return parts.length > 1 ? parts.slice(-1)[0] : parts[0] || '';
 };
+
+// The delivery partner card (Rapido-style), for the customer who booked only:
+// first name, phone to call, and their vehicle number from Vehicles
+async function partnerFor(driverId) {
+  if (!driverId) return null;
+  const rider = await User.findById(driverId).select('name phone').lean().catch(() => null);
+  if (!rider) return null;
+  const Vehicle = require('../models/Vehicle');
+  const v = await Vehicle.findOne({ driverId, status: { $ne: 'Retired' } }).select('registrationNumber vehicleType').lean().catch(() => null);
+  return {
+    riderName: String(rider.name || '').trim().split(/\s+/)[0] || 'Partner',
+    riderPhone: rider.phone || '',
+    vehicle: v ? { number: v.registrationNumber, type: v.vehicleType } : null,
+  };
+}
 
 // Visitors see a short name only ("Ravi K."), the person who booked sees the full name
 const shortName = (name) => {
@@ -77,8 +92,13 @@ exports.getTracking = async (req, res) => {
       const data = publicShipment(shipment, isOwner);
       // The person who booked sees the delivery partner's first name (like food-delivery apps); never their phone
       if (isOwner && data.liveTrip && shipment.assignedTo) {
-        const rider = await User.findById(shipment.assignedTo).select('name').lean().catch(() => null);
-        if (rider && rider.name) data.liveTrip.riderName = String(rider.name).trim().split(/\s+/)[0];
+        Object.assign(data.liveTrip, await partnerFor(shipment.assignedTo));
+      }
+      // Before the parcel record exists the trip lives on the booking (pickup on the way)
+      if (!data.liveTrip) {
+        const bk = await Booking.findOne({ awb: awbCode }).select('status pickupTrip assignedTo').lean();
+        const pt = pickupTripFor(bk, isOwner);
+        if (pt) data.liveTrip = isOwner ? { ...pt, ...(await partnerFor(bk.assignedTo)) } : pt;
       }
       return res.json({ success: true, data, source: 'db' });
     }
@@ -128,10 +148,16 @@ exports.getTracking = async (req, res) => {
       syntheticHistory = syntheticHistory.reverse();
       const isOwner = Boolean(await bookingOwnerId(req, awbCode));
 
+      // Rapido-style: the partner is on the way to collect the parcel
+      let pickupTrip = pickupTripFor(booking, isOwner);
+      if (pickupTrip && isOwner) pickupTrip = { ...pickupTrip, ...(await partnerFor(booking.assignedTo)) };
+      if (pickupTrip) syntheticHistory.unshift({ status: 'Pickup partner on the way', time: istTime(booking.pickupTrip.startedAt), location: booking.branchZone || 'Sai International', completed: true, active: true });
+
       const bookingShipment = {
         awb: booking.awb, status: booking.status, stage, type: /^india/i.test(booking.destCountry || '') ? 'domestic' : 'international',
         sender: isOwner ? booking.senderName : shortName(booking.senderName), receiver: isOwner ? booking.receiverName : shortName(booking.receiverName),
-        contents: booking.itemCategory, carrier: 'Sai International', canManage: isOwner, serviceBrand: booking.serviceBrand || '', deadWeight: booking.estimatedWeight, volWeight: 'N/A', chargeableWeight: booking.estimatedWeight,
+        contents: booking.itemCategory, carrier: 'Sai International', canManage: isOwner,
+        ...(pickupTrip ? { liveTrip: pickupTrip, status: 'Pickup partner on the way' } : {}), serviceBrand: booking.serviceBrand || '', deadWeight: booking.estimatedWeight, volWeight: 'N/A', chargeableWeight: booking.estimatedWeight,
         origin: booking.branchZone || 'Kadapa Main', destination: booking.destCountry, eta: booking.status === 'Delivered' ? 'Delivered' : 'Pending Schedule', history: syntheticHistory
       };
       return res.json({ success: true, data: bookingShipment, source: 'booking' });

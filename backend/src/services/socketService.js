@@ -118,10 +118,10 @@ const emitToTrack = (awb, event, payload) => {
 
 // A rider moved: tell the parcel's tracking page (with a fresh arrival estimate) and the staff fleet map.
 // Only the rider's position and the estimate are sent; never the address.
-const broadcastRider = (shipment, point) => {
+const broadcastRider = (shipment, point, phase = 'delivery') => {
   const timestamp = new Date(point.timestamp || Date.now()).toISOString();
   const rider = { lat: point.lat, lng: point.lng, heading: point.heading ?? null, timestamp };
-  emitToTrack(shipment.awb, 'live_location_update', { ...rider, eta: estimate(rider, shipment.destLocation) });
+  emitToTrack(shipment.awb, 'live_location_update', { ...rider, phase, eta: estimate(rider, shipment.destLocation) });
   emitToAdmins('admin_fleet_update', { awb: shipment.awb, ...rider });
 };
 

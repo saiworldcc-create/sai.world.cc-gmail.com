@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useUser } from '../../context/UserContext';
-import { getDeliveryTasks, updateDeliveryStatus, uploadPOD, acceptDeliveryJob } from '../../services/api';
+import { getDeliveryTasks, updateDeliveryStatus, uploadPOD, acceptDeliveryJob, startPickupTrip } from '../../services/api';
 import { useOfflineQueue, isNoConnection, toSmallJpeg } from '../../hooks/useOfflineQueue';
 import { startLocation as startLiveLocation, stopLocation as stopLiveLocation, subscribeLocation, getLocationState } from '../../services/driverLocation';
 import { extractAwbFromText } from '../../utils/awbExtractor';
@@ -56,6 +56,19 @@ export default function DeliveryTaskDetail() {
   const isSharingLocation = loc.sharing;
   const [actionError, setActionError] = useState('');
   const [accepting, setAccepting] = useState(false);
+  const [startingTrip, setStartingTrip] = useState(false);
+  const startTrip = async () => {
+    setStartingTrip(true); setActionError('');
+    try {
+      await startPickupTrip(task.awb);
+      startLiveLocation();
+      setTask(t => ({ ...t, pickupStarted: true }));
+    } catch (err) {
+      setActionError(err.message || 'Could not start the trip.');
+    } finally {
+      setStartingTrip(false);
+    }
+  };
 
   const { isOnline, queueCount, enqueueUpdate, syncMessage } = useOfflineQueue(user?._id || user?.id);
   const targetAwb = extractAwbFromText(params.awb || params['*'] || window.location.pathname);
@@ -89,7 +102,8 @@ export default function DeliveryTaskDetail() {
     if (found) {
       setTask(found);
       setServiceBrand(prev => prev || found.serviceBrand || '');
-      if (taskStage(found.status) === 'delivery') startLiveLocation();
+      // Share location while out for delivery, and while on the way to a pickup (Rapido-style)
+      if (taskStage(found.status) === 'delivery' || found.pickupStarted) startLiveLocation();
     } else {
       setErrorMsg(`${targetAwb} is not one of your jobs. Check the number, or ask dispatch to give you this job.`);
     }
@@ -346,7 +360,7 @@ export default function DeliveryTaskDetail() {
           <div className="dlv-banner is-warn"><WifiOff size={16} /><span>You're offline. Updates are saved on this phone{queueCount ? ` (${queueCount} waiting)` : ''}.</span></div>
         )}
         {isSharingLocation && (
-          <div className="dlv-banner"><Navigation size={16} /><span>Sharing your location with the customer while you deliver.</span></div>
+          <div className="dlv-banner"><Navigation size={16} /><span>Sharing your live location with the customer.</span></div>
         )}
         {!isSharingLocation && loc.error && stage === 'delivery' && (
           <div className="dlv-banner is-warn"><AlertCircle size={16} /><span>{loc.error}</span></div>
@@ -391,6 +405,20 @@ export default function DeliveryTaskDetail() {
         </section>
 
         {/* ---------- PICKUP ---------- */}
+        {!task.open && stage === 'pickup' && isBooking && (
+          task.pickupStarted ? (
+            <div className="dlv-banner" role="status"><Navigation size={16} /><span>Trip started. The customer can see you coming on the live map.</span></div>
+          ) : (
+            <section className="dlv-card">
+              <h2 className="dlv-h2">Going to collect?</h2>
+              <p className="dlv-muted">Tap when you leave. The customer sees you coming on a live map, with your name and vehicle number.</p>
+              <button type="button" className="dlv-btn-primary" disabled={startingTrip} onClick={startTrip}>
+                <Navigation size={18} /> {startingTrip ? 'Starting…' : 'Start trip to customer'}
+              </button>
+            </section>
+          )
+        )}
+
         {!task.open && stage === 'pickup' && (
           <>
             {isBooking ? (

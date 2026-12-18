@@ -77,7 +77,7 @@ export default function DeliveryDashboard() {
       setTasks(list);
       setLoadError('');
       // Keep sharing location while any of my parcels is out for delivery (even from this screen)
-      if (list.some(t => t.assignedToMe && /out for delivery/i.test(t.status || ''))) startLocation();
+      if (list.some(t => t.assignedToMe && (/out for delivery/i.test(t.status || '') || t.pickupStarted))) startLocation();
     } catch (err) {
       setLoadError('Could not load your jobs. Check your connection and try again.');
     } finally {

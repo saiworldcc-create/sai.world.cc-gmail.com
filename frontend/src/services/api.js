@@ -232,3 +232,4 @@ export const updateLiveLocation = (data) => api.post('/delivery/live-location', 
 export const uploadPOD = (awb, fileData) =>
   api.post(`/delivery/tasks/${encodeURIComponent(awb)}/upload-pod`, fileData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
 export const acceptDeliveryJob = (awb) => api.post(`/delivery/tasks/${encodeURIComponent(awb)}/accept`);
+export const startPickupTrip = (awb) => api.post(`/delivery/tasks/${encodeURIComponent(awb)}/start-pickup`);

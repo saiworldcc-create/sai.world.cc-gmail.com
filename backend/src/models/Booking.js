@@ -65,6 +65,12 @@ const bookingSchema = new mongoose.Schema(
       recordedAt: { type: Date },
       recordedBy: { type: String },
     },
+    // Rapido-style pickup trip: the driver tapped "Start trip" and is on the way to collect the parcel
+    pickupTrip: {
+      startedAt: { type: Date },
+      destLocation: { lat: Number, lng: Number, precise: { type: Boolean, default: false } },
+      liveLocation: { lat: Number, lng: Number, heading: Number, timestamp: Date },
+    },
     // Driver the office assigned to collect this pickup (empty = any driver can take it)
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Price shown to the customer incl. GST, in INR. Indicative only: final price is set at pickup weighing.

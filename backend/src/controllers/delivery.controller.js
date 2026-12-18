@@ -4,7 +4,7 @@ const Booking = require('../models/Booking');
 const EcomOrder = require('../models/EcomOrder');
 const Notification = require('../models/Notification');
 const { emitToAdmins, emitToTrack, broadcastRider } = require('../services/socketService');
-const { isCoord } = require('../services/liveTrip');
+const { isCoord, PICKUP_OPEN } = require('../services/liveTrip');
 const { priceForBooking } = require('../services/pricing');
 const paymentController = require('./payment.controller');
 const storageService = require('../services/storageService');
@@ -80,7 +80,8 @@ exports.getTasks = async (req, res) => {
           // For re-pricing at the doorstep with the real rate engine
           destCountry: b.destCountry || '', receiverPin: b.receiverPin || '', senderPin: b.senderPin || '',
           serviceBrand: b.serviceBrand || '', quotedPrice: b.quotedPrice ?? null, pickupDetails: b.pickupDetails || null,
-          assignedToMe: Boolean(b.assignedTo)
+          assignedToMe: Boolean(b.assignedTo),
+          pickupStarted: Boolean(b.pickupTrip && b.pickupTrip.startedAt && PICKUP_OPEN.includes(b.status))
         });
       }
     });
@@ -296,20 +297,31 @@ exports.handleLiveLocation = async (req, res) => {
       { $set: { 'liveLocation.lat': lat, 'liveLocation.lng': lng, 'liveLocation.heading': heading, 'liveLocation.timestamp': timestamp } }
     );
     trips.forEach(t => broadcastRider(t, { lat, lng, heading, timestamp }));
-    res.json({ success: true, message: 'Location updated', trips: trips.length });
+
+    // Pickups this driver is on the way to (Rapido-style)
+    const pickupQuery = { assignedTo: req.user._id, status: { $in: PICKUP_OPEN }, 'pickupTrip.startedAt': { $exists: true } };
+    const pickups = await Booking.find(pickupQuery).select('awb pickupTrip').lean();
+    if (pickups.length) {
+      await Booking.updateMany(pickupQuery, { $set: { 'pickupTrip.liveLocation': { lat, lng, heading, timestamp } } });
+      pickups.forEach(b => broadcastRider({ awb: b.awb, destLocation: b.pickupTrip && b.pickupTrip.destLocation }, { lat, lng, heading, timestamp }, 'pickup'));
+    }
+    res.json({ success: true, message: 'Location updated', trips: trips.length + pickups.length });
   } catch (err) {
     console.error('Live location update error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
-// Find the delivery address on the map (OpenStreetMap). Runs in the background; never blocks the driver.
-async function locateDestination(awb, address) {
+// Find an address on the map (OpenStreetMap). Runs in the background; never blocks the driver.
+// forPickup: the sender's address (Rapido-style pickup trip) instead of the delivery address.
+async function locateDestination(awb, address, forPickup = false) {
   try {
     if (!address || address.length < 4) return;
     const geo = await geoService.geocode(address);
     if (!geo || geo.source === 'fallback_hq' || !Number.isFinite(geo.lat) || !Number.isFinite(geo.lng)) return;
-    await Shipment.updateOne({ awb }, { $set: { destLocation: { lat: geo.lat, lng: geo.lng, precise: geo.source === 'osm_nominatim' } } });
+    const point = { lat: geo.lat, lng: geo.lng, precise: geo.source === 'osm_nominatim' };
+    if (forPickup) await Booking.updateOne({ awb }, { $set: { 'pickupTrip.destLocation': point } });
+    else await Shipment.updateOne({ awb }, { $set: { destLocation: point } });
   } catch (e) {
     console.warn('Could not place delivery address on the map:', e.message);
   }
@@ -415,6 +427,34 @@ exports.acceptJob = async (req, res) => {
     res.json({ success: true, message: 'This job is now yours.' });
   } catch (err) {
     console.error('Accept job error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+
+// Driver taps "Start trip" on a pickup: the customer sees them coming on the live map (Rapido-style)
+exports.startPickupTrip = async (req, res) => {
+  try {
+    const awb = String(req.params.awb || '').trim().toUpperCase();
+    const me = req.user._id;
+    const booking = await Booking.findOne({ awb });
+    if (!booking) return res.status(404).json({ success: false, message: 'No booking found with this number.' });
+    if (booking.assignedTo && String(booking.assignedTo) !== String(me)) {
+      return res.status(403).json({ success: false, message: 'This pickup is assigned to another driver.' });
+    }
+    if (!PICKUP_OPEN.includes(booking.status)) {
+      return res.status(400).json({ success: false, message: 'This parcel is already picked up.' });
+    }
+    const startedAt = new Date();
+    await Booking.updateOne({ awb }, { $set: { assignedTo: me, status: 'Confirmed', 'pickupTrip.startedAt': startedAt } });
+    if (!(booking.pickupTrip && booking.pickupTrip.destLocation && booking.pickupTrip.destLocation.lat)) {
+      locateDestination(awb, booking.senderAddress, true);
+    }
+    emitToTrack(awb, 'status_changed', { status: 'Partner on the way', stage: 1 });
+    emitToAdmins('pickup_trip_started', { awb, driverName: req.user.name, timestamp: startedAt.toISOString() });
+    res.json({ success: true, message: 'Trip started. The customer can now see you coming.', startedAt });
+  } catch (err) {
+    console.error('Start pickup trip error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };

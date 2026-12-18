@@ -39,16 +39,32 @@ function destFor(dest, isOwner) {
 }
 
 // The live trip block sent to the tracking page (only while out for delivery)
+const riderPoint = (l) => (isFresh(l) ? { lat: l.lat, lng: l.lng, heading: l.heading ?? null, timestamp: l.timestamp } : null);
+
 function tripFor(s, isOwner) {
   if (!s || s.stage !== 4) return null;
-  const live = isFresh(s.liveLocation)
-    ? { lat: s.liveLocation.lat, lng: s.liveLocation.lng, heading: s.liveLocation.heading ?? null, timestamp: s.liveLocation.timestamp }
-    : null;
+  const live = riderPoint(s.liveLocation);
   return {
+    phase: 'delivery',
     rider: live,
     destination: destFor(s.destLocation, isOwner),
     eta: estimate(live, s.destLocation),
   };
 }
 
-module.exports = { distanceKm, estimate, tripFor, validPoint, isCoord };
+// Rapido-style pickup: the driver is on the way to the sender's door
+const PICKUP_OPEN = ['Pending', 'Confirmed'];
+function pickupTripFor(b, isOwner) {
+  if (!b || !b.pickupTrip || !b.pickupTrip.startedAt || !PICKUP_OPEN.includes(b.status)) return null;
+  // A trip started more than 6 hours ago without a pickup is stale
+  if (Date.now() - new Date(b.pickupTrip.startedAt).getTime() > 6 * 3600 * 1000) return null;
+  const live = riderPoint(b.pickupTrip.liveLocation);
+  return {
+    phase: 'pickup',
+    rider: live,
+    destination: destFor(b.pickupTrip.destLocation, isOwner),
+    eta: estimate(live, b.pickupTrip.destLocation),
+  };
+}
+
+module.exports = { distanceKm, estimate, tripFor, pickupTripFor, validPoint, isCoord, PICKUP_OPEN };

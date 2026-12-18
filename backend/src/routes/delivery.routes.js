@@ -11,6 +11,7 @@ router.use(restrictUserTo('delivery_partner'));
 
 router.get('/tasks', deliveryController.getTasks);
 router.post('/tasks/:awb/accept', deliveryController.acceptJob);
+router.post('/tasks/:awb/start-pickup', deliveryController.startPickupTrip);
 
 // V2 Route Optimization
 router.get('/optimize-route', deliveryController.optimizeRoutes);

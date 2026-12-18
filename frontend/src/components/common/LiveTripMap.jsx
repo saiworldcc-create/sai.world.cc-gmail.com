@@ -188,7 +188,13 @@ const ago = (ts, now) => {
   return `${m} min ago`;
 };
 
-export default function LiveTripMap({ trip, riderName, isOwner = false }) {
+const DISPATCH_PHONE = '+919059949365';
+
+/**
+ * fullScreen: Rapido-style screen (map fills the screen, partner card at the bottom, back button).
+ * onClose: shown as a back button in full-screen mode.
+ */
+export default function LiveTripMap({ trip, riderName, isOwner = false, fullScreen = false, onClose = null, awb = '' }) {
   const [now, setNow] = useState(Date.now());
   const [route, setRoute] = useState(null);
   const [recenterKey, setRecenterKey] = useState(0);
@@ -201,29 +207,38 @@ export default function LiveTripMap({ trip, riderName, isOwner = false }) {
   const rider = trip?.rider || null;
   const destination = trip?.destination || null;
   const stale = rider && now - new Date(rider.timestamp).getTime() > STALE_AFTER_MS;
+  const isPickup = trip?.phase === 'pickup';
+  const name = trip?.riderName || riderName || '';
+  const vehicle = trip?.vehicle || null;
+  const callNumber = (isOwner && trip?.riderPhone) || DISPATCH_PHONE;
 
   // Best arrival guess: the road route when we have it, otherwise the server's estimate
   const eta = route ? { minutes: route.minutes, distanceKm: Math.round(route.km * 10) / 10, arriving: route.km < 0.2 } : trip?.eta;
-  const who = riderName ? `${riderName}, your Sai delivery partner,` : 'Your Sai delivery partner';
+  const who = name ? `${name}, your Sai ${isPickup ? 'pickup' : 'delivery'} partner,` : `Your Sai ${isPickup ? 'pickup' : 'delivery'} partner`;
 
   let headline;
   let sub;
   if (!rider) {
-    headline = 'Out for delivery';
-    sub = 'The live map starts as soon as the delivery partner’s location comes in.';
+    headline = isPickup ? 'Partner is starting' : 'Out for delivery';
+    sub = 'The live map starts as soon as the partner’s location comes in.';
   } else if (eta?.arriving) {
-    headline = 'Arriving now';
-    sub = `${who} is almost at the door.`;
+    headline = isPickup ? 'Partner has arrived' : 'Arriving now';
+    sub = isPickup ? `${who} is at your door to collect the parcel.` : `${who} is almost at the door.`;
   } else if (eta) {
-    headline = `Arriving in ${eta.minutes} min`;
-    sub = `${who} is ${eta.distanceKm} km away.`;
+    headline = `${isPickup ? 'Partner arriving' : 'Arriving'} in ${eta.minutes} min`;
+    sub = `${who} is ${eta.distanceKm} km away${isPickup ? ', coming to collect your parcel' : ''}.`;
   } else {
     headline = 'On the way';
-    sub = `${who} is on the way with your parcel.`;
+    sub = isPickup ? `${who} is on the way to collect your parcel.` : `${who} is on the way with your parcel.`;
   }
 
+  const steps = isPickup
+    ? ['Booked', 'Partner on the way', 'Picked up']
+    : ['Picked up', 'Out for delivery', 'Delivered'];
+  const stepIndex = 1;
+
   return (
-    <section className="lt-wrap" aria-label="Live delivery map">
+    <section className={`lt-wrap${fullScreen ? ' is-full' : ''}`} aria-label={isPickup ? 'Live pickup map' : 'Live delivery map'}>
       <div className="lt-map">
         <MapContainer
           center={rider ? [rider.lat, rider.lng] : destination ? [destination.lat, destination.lng] : [14.4674, 78.8241]}
@@ -239,6 +254,11 @@ export default function LiveTripMap({ trip, riderName, isOwner = false }) {
           <TripLayer rider={rider} destination={destination} onRoute={setRoute} recenterKey={recenterKey} />
         </MapContainer>
 
+        {fullScreen && onClose && (
+          <button type="button" className="lt-back" onClick={onClose} aria-label="Back">
+            <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          </button>
+        )}
         {rider && !stale && <span className="lt-live"><span className="lt-live-dot" aria-hidden="true"></span>LIVE</span>}
         {(rider || destination) && (
           <button type="button" className="lt-recenter" onClick={() => setRecenterKey(k => k + 1)} aria-label="Show rider and destination">
@@ -248,21 +268,45 @@ export default function LiveTripMap({ trip, riderName, isOwner = false }) {
       </div>
 
       <div className="lt-sheet">
-        <div className="lt-sheet-icon" aria-hidden="true"><i className="fa-solid fa-motorcycle"></i></div>
-        <div className="lt-sheet-text">
-          <strong className="lt-eta" aria-live="polite">{headline}</strong>
-          <p>{sub}</p>
-          {rider && (
-            <small className={stale ? 'lt-stale' : ''}>
-              {stale
-                ? `Location last seen ${ago(rider.timestamp, now)}. It will update when the partner’s phone is back online.`
-                : `Location updated ${ago(rider.timestamp, now)}`}
-            </small>
-          )}
-          {destination && !destination.precise && !isOwner && (
-            <small>The circle shows the delivery area. Log in with the booking account to see the exact route.</small>
-          )}
+        {fullScreen && <span className="lt-grabber" aria-hidden="true"></span>}
+        <div className="lt-sheet-row">
+          <div className="lt-sheet-text">
+            <strong className="lt-eta" aria-live="polite">{headline}</strong>
+            <p>{sub}</p>
+          </div>
+          {eta && !eta.arriving && <div className="lt-eta-pill" aria-hidden="true"><b>{eta.minutes}</b><span>min</span></div>}
         </div>
+
+        <ol className="lt-steps" aria-label="Progress">
+          {steps.map((st, i) => (
+            <li key={st} className={i < stepIndex ? 'is-done' : i === stepIndex ? 'is-now' : ''}>{st}</li>
+          ))}
+        </ol>
+
+        {/* Partner card (Rapido-style) */}
+        <div className="lt-partner">
+          <div className="lt-avatar" aria-hidden="true">{(name || 'S').charAt(0).toUpperCase()}</div>
+          <div className="lt-partner-text">
+            <strong>{name || 'Sai partner'}</strong>
+            <span>{vehicle ? `${vehicle.type || 'Bike'} · Sai International` : 'Sai International'}</span>
+            {vehicle?.number && <span className="lt-plate" aria-label={`Vehicle number ${vehicle.number}`}>{vehicle.number}</span>}
+          </div>
+          <a className="lt-call" href={`tel:${callNumber}`} aria-label={isOwner && trip?.riderPhone ? `Call ${name || 'partner'}` : 'Call Sai dispatch'}>
+            <i className="fa-solid fa-phone" aria-hidden="true"></i>
+            <span>{isOwner && trip?.riderPhone ? 'Call' : 'Call Sai'}</span>
+          </a>
+        </div>
+
+        {rider && (
+          <small className={`lt-updated${stale ? ' lt-stale' : ''}`}>
+            {stale
+              ? `Location last seen ${ago(rider.timestamp, now)}. It will update when the partner’s phone is back online.`
+              : `Location updated ${ago(rider.timestamp, now)}`}{awb ? ` · AWB ${awb}` : ''}
+          </small>
+        )}
+        {destination && !destination.precise && !isOwner && (
+          <small className="lt-updated">The circle shows the area. Log in with the booking account to see the exact route and call the partner.</small>
+        )}
       </div>
     </section>
   );

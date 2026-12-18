@@ -465,6 +465,16 @@ export default function CustomerApp() {
   // Zomato-style live map while the parcel is out for delivery
   const liveTrip = useLiveTrip(trackResult?.awb, trackResult?.stage, trackResult?.liveTrip,
     () => trackResult?.awb && performTrack(trackResult.awb, true));
+  // Rapido-style full-screen tracking: opens by itself once for each parcel with a live trip
+  const [liveFull, setLiveFull] = useState(false);
+  const [autoOpenedFor, setAutoOpenedFor] = useState('');
+  useEffect(() => {
+    if (liveTrip && trackResult?.awb && autoOpenedFor !== trackResult.awb) {
+      setLiveFull(true);
+      setAutoOpenedFor(trackResult.awb);
+    }
+    if (!liveTrip) setLiveFull(false);
+  }, [Boolean(liveTrip), trackResult?.awb]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
@@ -1814,12 +1824,23 @@ export default function CustomerApp() {
                       </div>
                       <div>
                         <span>ETA Arrival</span>
-                        <strong>{liveTrip?.eta ? (liveTrip.eta.arriving ? 'Arriving now' : `Today, ~${liveTrip.eta.minutes} min`) : (trackResult.eta || '3–4 Business Days')}</strong>
+                        <strong>{liveTrip?.eta && liveTrip.phase !== 'pickup' ? (liveTrip.eta.arriving ? 'Arriving now' : `Today, ~${liveTrip.eta.minutes} min`) : (trackResult.eta && trackResult.eta !== 'Pending Schedule' ? trackResult.eta : 'Set after pickup')}</strong>
                       </div>
                     </div>
 
                     {liveTrip && (
-                      <LiveTripMap trip={liveTrip} riderName={trackResult.liveTrip?.riderName} isOwner={Boolean(trackResult.canManage)} />
+                      <button type="button" className="sky-live-card" onClick={() => setLiveFull(true)}>
+                        <span className="sky-live-dot" aria-hidden="true"></span>
+                        <span className="sky-live-text">
+                          <strong>{liveTrip.phase === 'pickup' ? 'Pickup partner on the way' : 'Out for delivery'}</strong>
+                          <span>{liveTrip.eta ? (liveTrip.eta.arriving ? 'Arriving now' : `Arriving in ${liveTrip.eta.minutes} min`) : 'Live location'} · Tap to track live</span>
+                        </span>
+                        <ChevronRight size={20} />
+                      </button>
+                    )}
+                    {liveTrip && liveFull && (
+                      <LiveTripMap trip={liveTrip} riderName={trackResult.liveTrip?.riderName} isOwner={Boolean(trackResult.canManage)}
+                        fullScreen onClose={() => setLiveFull(false)} awb={trackResult.awb} />
                     )}
 
                     {/* Progress checkpoints (real updates only) */}
