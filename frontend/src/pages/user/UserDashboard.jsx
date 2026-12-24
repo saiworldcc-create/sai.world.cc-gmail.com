@@ -1,7 +1,7 @@
 import { useUser } from '../../context/UserContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { getUserShipments, getUserEcomOrders, cancelUserEcomOrder } from '../../services/api';
+import { getUserShipments, getUserEcomOrders, cancelUserEcomOrder, openShippingLabel } from '../../services/api';
 
 export default function UserDashboard() {
   const { user, logout } = useUser();
@@ -112,26 +112,23 @@ export default function UserDashboard() {
                           </span>
                         </td>
                         <td style={{ padding: '0.85rem 0.5rem' }}>
-                          {s.paymentStatus === 'Paid' ? (
-                            <span style={{ background: '#D1FAE5', color: '#065F46', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600 }}>
-                              Paid (₹{s.paymentAmount || 0})
-                            </span>
-                          ) : (
-                            <Link to={`/pay-online?awb=${s.awb}&amount=${s.paymentAmount || 5400}`} style={{ background: '#FEE2E2', color: '#991B1B', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none' }}>
-                              Pay Online
-                            </Link>
-                          )}
+                          {(() => {
+                            const pd = s.pickupDetails || {};
+                            const paid = s.paymentStatus === 'Paid' || ['cash', 'upi'].includes(pd.paymentMethod);
+                            const amount = s.paymentAmount || pd.amount;
+                            if (paid) return <span style={{ background: '#D1FAE5', color: '#065F46', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600 }}>Paid{amount ? ` ₹${Number(amount).toLocaleString('en-IN')}` : ''}</span>;
+                            if (pd.amount) return <Link to={`/pay-online?awb=${s.awb}`} style={{ background: '#FEE2E2', color: '#991B1B', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none' }}>Pay ₹{Number(pd.amount).toLocaleString('en-IN')}</Link>;
+                            return <span style={{ color: '#94A3B8', fontSize: '0.8rem' }}>Pay at pickup</span>;
+                          })()}
                         </td>
                         <td style={{ padding: '0.85rem 0.5rem', textAlign: 'right' }}>
-                          <a 
-                            href={`http://localhost:5000/api/v1/pdf/awb/${s.awb}`} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="btn btn-outline-slate btn-sm" 
+                          <button type="button"
+                            onClick={async () => { try { await openShippingLabel(s.awb); } catch (err) { window.alert(err.message || 'Could not open the AWB.'); } }}
+                            className="btn btn-outline-slate btn-sm"
                             style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
                           >
                             <i className="fa-solid fa-file-pdf"></i> Download AWB
-                          </a>
+                          </button>
                         </td>
                       </tr>
                     ))}

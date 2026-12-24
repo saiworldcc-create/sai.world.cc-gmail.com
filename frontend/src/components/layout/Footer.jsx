@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import useContactInfo from '../../hooks/useContactInfo';
 import useScrollReveal from '../../hooks/useScrollReveal';
 
@@ -14,12 +14,15 @@ export default function Footer() {
     ? [headOffice, adminOffice]
     : Object.values(branches).slice(0, 2);
   const ctaRef = useScrollReveal();
+  const { pathname } = useLocation();
+  // No "Book a pickup" banner on the booking page itself
+  const showCta = !['/book-pickup'].includes(pathname);
   const footerRef = useScrollReveal();
 
   return (
     <>
       {/* Final CTA */}
-      <div className="container" style={{ marginBottom: '5rem' }}>
+      {showCta && <div className="container" style={{ marginBottom: '5rem' }}>
         <section className="final-cta-container reveal-init" ref={ctaRef}>
           <div style={{ maxWidth: '620px' }}>
             <h2 style={{ fontSize: 'clamp(1.8rem, 3.2vw, 2.4rem)', marginBottom: '0.5rem', color: 'var(--text-slate-dark)' }}>
@@ -41,7 +44,7 @@ export default function Footer() {
             </a>
           </div>
         </section>
-      </div>
+      </div>}
 
       {/* Footer */}
       <footer className="site-footer-deep-slate reveal-init" id="footer-contact" ref={footerRef}>

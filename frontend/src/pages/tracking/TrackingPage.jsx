@@ -205,7 +205,7 @@ export default function TrackingPage() {
   };
 
   return (
-    <main style={{ paddingTop: '80px' }}>
+    <main className="site-light" style={{ paddingTop: '80px' }}>
       <section className="page-hero-banner">
         <div className="container">
           <div className="breadcrumb-trail">

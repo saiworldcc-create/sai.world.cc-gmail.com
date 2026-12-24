@@ -9223,3 +9223,126 @@ body {
   .shop-toolbar-actions button { flex: 1; justify-content: center; padding: 0.7rem 0.8rem !important; font-size: 0.9rem !important; }
   .shop-products-area { padding: 1.25rem 1rem !important; }
 }
+
+/* ── Content is always visible ─────────────────────────────────────────────
+   Sections used to start invisible and fade in on scroll, so a slow phone or a glitch
+   left empty dark areas. Now everything is visible from the start; scrolling only adds
+   a small slide as a bonus. */
+.reveal-init, .reveal-up, .reveal-fade, .anim-reveal {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.reveal-init { transform: translateY(12px); }
+.reveal-init.reveal-left, .reveal-init.reveal-right, .reveal-init.reveal-scale { transform: translateY(12px); }
+.reveal-up { transform: translateY(12px); }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-init, .reveal-up, .reveal-fade, .anim-reveal { transform: none !important; transition: none !important; }
+}
+.reveal-init.reveal-visible, .reveal-init.active, .reveal-up.active { transform: none !important; }
+
+/* ==========================================================================
+   LIGHT PAGES (same look as the customer app): tracking, price calculator, booking.
+   Swaps the site's colour settings back to light inside <main class="site-light">.
+   ========================================================================== */
+.site-light {
+  --bg-ivory: #F4F7FB;
+  --bg-cream: #F4F7FB;
+  --bg-powder-blue: #EAF1FF;
+  --bg-sky-blue: #DCE8FF;
+  --bg-mist: #F8FAFC;
+  --bg-peach: #FFF7F0;
+  --bg-pale-sand: #F8FAFC;
+  --bg-white: #FFFFFF;
+  --bg-card-tint: #FFFFFF;
+  --text-slate-dark: #0F172A;
+  --text-slate-main: #1E293B;
+  --text-slate-muted: #475569;
+  --text-slate-light: #64748B;
+  --accent-teal: #1D4ED8;
+  --accent-teal-dark: #1E3A8A;
+  --accent-teal-soft: #EAF1FF;
+  --accent-teal-border: rgba(29, 78, 216, 0.25);
+  --accent-coral: #EA580C;
+  --accent-coral-hover: #C2410C;
+  --border-light: #E3E8F0;
+  --border-subtle: #EEF2F7;
+  background: #F4F7FB;
+  color: #1E293B;
+}
+.site-light .page-hero-banner {
+  background: linear-gradient(160deg, #EAF1FF 0%, #F4F7FB 70%);
+  border-bottom: 1px solid #E3E8F0;
+}
+.site-light .page-hero-title, .site-light h1, .site-light h2, .site-light h3, .site-light h4 { color: #0F172A; }
+.site-light .page-hero-desc, .site-light p { color: #334155; }
+.site-light .breadcrumb-trail, .site-light .breadcrumb-trail a { color: #475569; }
+.site-light .breadcrumb-trail .current { color: #1D4ED8; }
+.site-light .section, .site-light .section-ivory, .site-light .section-white, .site-light .section-peach { background: #F4F7FB; }
+.site-light input, .site-light select, .site-light textarea,
+.site-light .form-input-field { background: #FFFFFF; color: #0F172A; border-color: #CFD8E6; }
+.site-light .form-input-field::placeholder, .site-light input::placeholder, .site-light textarea::placeholder { color: #94A3B8; }
+.site-light .form-label-title, .site-light label { color: #1E293B; }
+
+.site-light .hero-clean-track-input { color: #0F172A !important; background: #FFFFFF !important; }
+.site-light .hero-clean-track-input::placeholder { color: #94A3B8 !important; }
+
+/* ── Hero action panel: Track · Check price · Book pickup ─────────────────── */
+.hero-actions-card {
+  position: relative; z-index: 5;
+  width: min(560px, 100%); margin: 1.5rem 0 0;
+  background: #FFFFFF; border-radius: 18px; padding: 1rem;
+  box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.45);
+}
+.hero-actions-label { display: block; font-weight: 700; color: #0F172A; font-size: 0.95rem; margin: 0 0 0.5rem; }
+.hero-actions-row { display: flex; gap: 0.5rem; }
+.hero-actions-row input {
+  flex: 1; min-width: 0; height: 52px; padding: 0 1rem; border-radius: 12px;
+  border: 1.5px solid #CFD8E6; background: #F8FAFC; color: #0F172A; font-size: 1.05rem; font-weight: 600;
+}
+.hero-actions-row input::placeholder { color: #64748B; font-weight: 500; }
+.hero-actions-row input:focus { outline: none; border-color: #1D4ED8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.2); background: #fff; }
+.hero-actions-primary {
+  height: 52px; padding: 0 1.25rem; border: 0; border-radius: 12px; cursor: pointer;
+  background: #1D4ED8; color: #fff; font-weight: 700; font-size: 1rem; display: inline-flex; align-items: center; gap: 0.5rem;
+}
+.hero-actions-primary:hover { background: #1E40AF; }
+.hero-actions-error { margin: 0.4rem 0 0; color: #B42318; font-size: 0.9rem; font-weight: 600; }
+.hero-actions-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+.hero-actions-secondary, .hero-actions-accent {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px;
+  border-radius: 12px; font-weight: 700; text-decoration: none; font-size: 0.98rem;
+}
+.hero-actions-secondary { background: #EAF1FF; color: #1D4ED8; }
+.hero-actions-secondary:hover { background: #DCE8FF; color: #1E40AF; }
+.hero-actions-accent { background: #EA580C; color: #FFFFFF; }
+.hero-actions-accent:hover { background: #C2410C; color: #FFFFFF; }
+.hero-actions-primary:focus-visible, .hero-actions-secondary:focus-visible, .hero-actions-accent:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }
+/* The old "Explore our services" button is gone; keep the video button area tidy */
+.hero-floating-center-cta:empty { display: none; }
+@media (max-width: 640px) {
+  .hero-actions-card { margin-top: 1rem; padding: 0.85rem; }
+  .hero-actions-primary span, .hero-actions-primary { padding: 0 1rem; }
+}
+
+/* ── Directors: compact on phones ───────────────────────────────────────── */
+@media (max-width: 640px) {
+  .director-executive-card { padding: 1.1rem !important; }
+  .director-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .director-specialties { display: none !important; }
+  .leadership-section { padding-top: 2.5rem !important; padding-bottom: 2.5rem !important; }
+}
+
+/* ── Readable text on the dark pages ────────────────────────────────────────
+   Light grey text on navy now meets the 4.5:1 contrast rule. */
+:root {
+  --text-slate-muted: #B8C5D3;
+  --text-slate-light: #94A9BC;
+}
+.site-light { --text-slate-muted: #475569; --text-slate-light: #64748B; }
+/* Phones: "Why choose us" cards two per row (shorter page) */
+@media (max-width: 640px) {
+  .why-choose-grid { grid-template-columns: 1fr 1fr !important; gap: 0.75rem !important; }
+  .why-choose-card { padding: 1rem !important; }
+  .why-choose-card h3 { font-size: 0.98rem !important; }
+  .why-choose-card p { font-size: 0.82rem !important; }
+}

@@ -49,64 +49,32 @@ const WHY_CHOOSE_US = [
 ];
 
 /* ── Hero Tracking Widget ── */
-function HeroTrackingCard() {
+// The three things visitors come for, right at the top: track, check a price, book a pickup
+function HeroActions() {
   const [awb, setAwb] = useState('');
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
-
-  const handleTrack = async (e) => {
-    e?.preventDefault();
-    if (!awb.trim()) { setError('Please enter an AWB / Tracking Number.'); return; }
-    setLoading(true); setError('');
-    try {
-      await trackShipment(awb.trim());
-      navigate(`/tracking?awb=${encodeURIComponent(awb.trim())}`);
-    } catch {
-      navigate(`/tracking?awb=${encodeURIComponent(awb.trim())}`);
-    } finally { setLoading(false); }
+  const track = (e) => {
+    e.preventDefault();
+    const v = awb.trim();
+    if (!v) { setError('Enter your AWB number.'); return; }
+    navigate(`/tracking?awb=${encodeURIComponent(v)}`);
   };
-
-
   return (
-    <div className="hero-tracking-glass-card">
-      <div className="tracking-card-header">
-        <div className="tracking-card-title">
-          <i className="fa-solid fa-radar"></i>
-          <h3>Track Shipment Live</h3>
+    <div className="hero-actions-card">
+      <form onSubmit={track} className="hero-actions-track" role="search" aria-label="Track a parcel">
+        <label htmlFor="hero-awb" className="hero-actions-label">Track your parcel</label>
+        <div className="hero-actions-row">
+          <input id="hero-awb" type="text" inputMode="numeric" autoComplete="off" placeholder="12-digit AWB number"
+            value={awb} onChange={(e) => { setAwb(e.target.value); setError(''); }} aria-invalid={Boolean(error)} aria-describedby={error ? 'hero-awb-err' : undefined} />
+          <button type="submit" className="hero-actions-primary"><i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Track</button>
         </div>
-        <span className="radar-live-badge">
-          <span className="radar-live-dot"></span> Live 24/7
-        </span>
-      </div>
-      <form onSubmit={handleTrack} className="hero-tracking-form">
-        <div className="track-input-group">
-          <i className="fa-solid fa-box-archive track-input-icon"></i>
-          <input
-            type="text"
-            className="hero-clean-track-input"
-            placeholder="Enter AWB / Tracking Number"
-            value={awb}
-            onChange={e => { setAwb(e.target.value); setError(''); }}
-            autoComplete="off"
-            spellCheck="false"
-          />
-          {awb && (
-            <button type="button" className="track-clear-btn" onClick={() => setAwb('')} style={{ display: 'flex' }}>
-              <i className="fa-solid fa-xmark"></i>
-            </button>
-          )}
-        </div>
-        <div className="tracking-actions-grid">
-          <button type="submit" className="btn btn-teal tracking-submit-btn" disabled={loading}>
-            {loading ? <><i className="fa-solid fa-circle-notch fa-spin"></i> Locating…</> : <><i className="fa-solid fa-magnifying-glass"></i> <span>Track Status</span></>}
-          </button>
-          <Link to="/book-pickup" className="btn btn-coral tracking-book-btn">
-            <i className="fa-solid fa-truck-fast"></i> <span>Book Pickup</span>
-          </Link>
-        </div>
-        {error && <div className="tracking-feedback error" style={{ display: 'block' }}><i className="fa-solid fa-circle-exclamation"></i> {error}</div>}
+        {error && <p id="hero-awb-err" className="hero-actions-error" role="alert">{error}</p>}
       </form>
+      <div className="hero-actions-links">
+        <Link to="/calculator" className="hero-actions-secondary"><i className="fa-solid fa-calculator" aria-hidden="true"></i> Check price</Link>
+        <Link to="/book-pickup" className="hero-actions-accent"><i className="fa-solid fa-truck-fast" aria-hidden="true"></i> Book free pickup</Link>
+      </div>
     </div>
   );
 }
@@ -617,11 +585,8 @@ export default function HomePage() {
             </p>
           </div>
 
+          <HeroActions />
           <div className="hero-floating-center-cta">
-            <a href="#services-hub" onClick={scrollToServicesHub} className="btn-hero-floating-explore" title="Explore Our Services">
-              <span>Explore Our Services</span>
-              <i className="fa-solid fa-arrow-down"></i>
-            </a>
             {(h.videoUrl || h.heroVideoUrl) && (
               <button type="button" className="btn btn-hero-video-glass" onClick={() => setActiveVideoModal(h.videoUrl || h.heroVideoUrl)} title="Watch Process Video">
                 <i className="fa-solid fa-circle-play"></i>
@@ -636,265 +601,6 @@ export default function HomePage() {
           {HERO_STATS.map((stat, i) => (
             <AnimatedCounter key={i} value={stat.value} label={stat.label} icon={stat.icon} />
           ))}
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          2. SERVICES HUB — Auto-scrolling marquee (loop-duplicated)
-          ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="section section-quick-services-hub reveal-init" id="services-hub" ref={hubRef}>
-        <div className="container">
-          <div className="section-header-editorial center reveal-init">
-            <div className="eyebrow-pill teal">Logistics & Online Services Hub</div>
-            <h2 className="section-title">Worldwide Courier Solutions & Direct Online Tools</h2>
-            <p className="section-lead">Direct access to our international express courier network, authentic NRI food shipping, live satellite tracking, rate calculator, and customs documentation guide.</p>
-          </div>
-
-          <div className="quick-hub-marquee-wrapper">
-            <div className="quick-hub-marquee-track">
-              {[...SERVICE_HUB_LINKS, ...SERVICE_HUB_LINKS].map((item, idx) => (
-                <Link key={`${item.to}-${idx}`} to={item.to} className="quick-hub-card">
-                  <div className="quick-hub-card-top">
-                    <div className="quick-hub-icon-box">
-                      <i className={`fa-solid ${item.icon}`}></i>
-                    </div>
-                    <span className="quick-hub-badge">{item.badge}</span>
-                  </div>
-                  <div className="quick-hub-eyebrow">{item.eyebrow}</div>
-                  <h3 className="quick-hub-title">{item.title}</h3>
-                  <p className="quick-hub-desc">{item.desc}</p>
-                  <div className="quick-hub-cta">
-                    <span>{item.cta}</span>
-                    <i className="fa-solid fa-arrow-right"></i>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          3. BRAND STORY — Features rendered via loop
-          ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="section brand-story-section reveal-init" id="about-story" ref={storyRef}>
-        <div className="container">
-          <div className="brand-story-grid">
-            <div className="story-img-frame story-logo-card reveal-init stagger-1">
-              <img src="/assets/images/sai_logo_transparent.png" alt="Sai International Couriers & Cargo Official Logo" loading="lazy" />
-            </div>
-            <div className="reveal-init stagger-2">
-              <div className="eyebrow-pill teal">{bs.eyebrow || 'Our Heritage & Commitment'}</div>
-              <h2>{(!bs.heading || bs.heading.includes('Andhra Pradesh')) ? 'Connecting India with the World' : bs.heading}</h2>
-              <p style={{ fontSize: '1.02rem', lineHeight: '1.7', margin: '1rem 0', color: '#CBD5E1' }}>
-                {(!bs.paragraph1 || bs.paragraph1.includes('across Kadapa, Nellore') || bs.paragraph1.includes('including Mumbai, Delhi')) ? (
-                  "Founded with the mission to bridge families, NRI communities, and commercial enterprises across India with 195+ countries globally, Sai International Couriers & Cargo delivers unmatched speed, reliability, and precision care. We provide seamless door-to-door express logistics, connecting India's economic powerhouses and regional heartlands directly to premier international air corridors."
-                ) : bs.paragraph1}
-              </p>
-              <p style={{ fontSize: '0.98rem', lineHeight: '1.7', color: '#94A3B8' }}>
-                {(!bs.paragraph2 || bs.paragraph2.includes('or beloved homemade delicacies, we manage')) ? (
-                  "Whether it's essential university academic transcripts, confidential corporate documents, heavy commercial air freight, or beloved homemade Andhra delicacies and NRI food parcels, our network ensures rapid dispatch via Rajiv Gandhi International Airport (RGIA) Hyderabad, certified multi-layer vacuum packaging, and seamless customs clearance."
-                ) : bs.paragraph2}
-              </p>
-
-              {/* City Network Hubs Panel */}
-              <div className="story-network-panel">
-                <div className="story-network-row">
-                  <span className="story-network-badge metro">
-                    <i className="fa-solid fa-city"></i> Pan-India Metros
-                  </span>
-                  <div className="story-network-cities">
-                    Mumbai <span className="city-sep">•</span> Delhi NCR <span className="city-sep">•</span> Bengaluru <span className="city-sep">•</span> Chennai <span className="city-sep">•</span> Kolkata <span className="city-sep">•</span> Pune <span className="city-sep">•</span> Ahmedabad
-                  </div>
-                </div>
-                <div className="story-network-row">
-                  <span className="story-network-badge tg">
-                    <i className="fa-solid fa-plane-departure"></i> Telangana Gateway
-                  </span>
-                  <div className="story-network-cities">
-                    Hyderabad (RGIA Air Cargo) <span className="city-sep">•</span> Secunderabad <span className="city-sep">•</span> Warangal <span className="city-sep">•</span> Nizamabad
-                  </div>
-                </div>
-                <div className="story-network-row">
-                  <span className="story-network-badge ap">
-                    <i className="fa-solid fa-location-dot"></i> Andhra Pradesh Network
-                  </span>
-                  <div className="story-network-cities">
-                    Visakhapatnam <span className="city-sep">•</span> Vijayawada <span className="city-sep">•</span> Guntur <span className="city-sep">•</span> Tirupati <span className="city-sep">•</span> Kadapa <span className="city-sep">•</span> Nellore <span className="city-sep">•</span> Kurnool <span className="city-sep">•</span> Rajahmundry <span className="city-sep">•</span> Chittoor <span className="city-sep">•</span> Badvel <span className="city-sep">•</span> Proddatur <span className="city-sep">•</span> Rayachoty (Annamayya)
-                  </div>
-                </div>
-              </div>
-
-              <div className="story-features-list">
-                {(bs.features ? bs.features.map((f, i) => ({ icon: BRAND_FEATURES[i]?.icon || 'fa-check', text: f })) : BRAND_FEATURES).map((f, i) => (
-                  <div key={f.text} className={`story-feature-item reveal-init stagger-${i + 1}`}>
-                    <i className={`fa-solid ${f.icon}`}></i>
-                    <span>{f.text}</span>
-                  </div>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '1.5rem' }}>
-                <a href="tel:+919000022821" className="btn btn-coral"><i className="fa-solid fa-phone"></i> +91 90000 22821</a>
-                <a href="tel:+919000867874" className="btn btn-teal"><i className="fa-solid fa-phone"></i> +91 90008 67874</a>
-                <a href="https://wa.me/919059949365" target="_blank" rel="noopener noreferrer" className="btn btn-soft-cream"><i className="fa-brands fa-whatsapp" style={{ color: '#25D366' }}></i> WhatsApp</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          3B. EXECUTIVE LEADERSHIP — Managing Directors
-          ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="section leadership-section" id="executive-leadership">
-        <div className="container">
-          <div className="leadership-header">
-            <div className="eyebrow-pill teal">Executive Leadership</div>
-            <h2>Guided by Visionary Logistics Leadership</h2>
-            <p>
-              Under the dedicated governance of our Managing Directors, Sai International Couriers &amp; Cargo bridges families, NRI diaspora, and global exporters across India with direct air cargo connections to 195+ countries.
-            </p>
-          </div>
-
-          <div className="directors-executive-grid">
-            {/* Director 1: S. Chandra Babu */}
-            <article className="director-executive-card">
-              <div className="director-header-row">
-                <div className="director-avatar-wrapper">
-                  <img 
-                    src="/assets/images/director_chandra_vadu.jpg" 
-                    alt="S. Chandra Babu - Managing Director" 
-                    className="director-portrait-img"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                      if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'flex';
-                    }}
-                  />
-                  <div className="director-avatar-fallback chandra-fallback" style={{ display: 'none' }}>
-                    CB
-                  </div>
-                </div>
-
-                <div className="director-title-lockup">
-                  <div className="director-tag-pill">
-                    <span className="live-dot"></span> Managing Director
-                  </div>
-                  <h3 className="director-name">S. Chandra Babu</h3>
-                  <div className="director-role-caption">Regional Hubs &amp; NRI Logistics Care</div>
-                </div>
-              </div>
-
-              <p className="director-desc">
-                Spearheading expansive regional doorstep logistics across Andhra Pradesh and Telangana, multi-tier domestic consolidation, and pioneering specialized certified vacuum packaging for NRI homemade food, traditional sweets, and fragile consignments.
-              </p>
-
-              <div className="director-specialties">
-                <span className="specialty-chip"><i className="fa-solid fa-truck-ramp-box"></i> Doorstep Pickup</span>
-                <span className="specialty-chip"><i className="fa-solid fa-box-open"></i> NRI Food Vacuum Packing</span>
-                <span className="specialty-chip"><i className="fa-solid fa-map-location-dot"></i> AP &amp; TG Network</span>
-              </div>
-            </article>
-
-            {/* Director 2: S. Junaid Mohuddin */}
-            <article className="director-executive-card">
-              <div className="director-header-row">
-                <div className="director-avatar-wrapper">
-                  <img 
-                    src="/assets/images/director_junaid_mohuddin.jpg" 
-                    alt="S. Junaid Mohuddin - Managing Director" 
-                    className="director-portrait-img"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                      if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'flex';
-                    }}
-                  />
-                  <div className="director-avatar-fallback junaid-fallback" style={{ display: 'none' }}>
-                    JM
-                  </div>
-                </div>
-
-                <div className="director-title-lockup">
-                  <div className="director-tag-pill">
-                    <span className="live-dot"></span> Managing Director
-                  </div>
-                  <h3 className="director-name">S. Junaid Mohuddin</h3>
-                  <div className="director-role-caption">International Air Cargo &amp; Global Operations</div>
-                </div>
-              </div>
-
-              <p className="director-desc">
-                Directing cross-border air freight corridors, global customs clearance protocols, and strategic airline partnerships across the USA, UK, Canada, Australia, and the Middle East. Ensuring ultra-fast, time-definite transit with complete regulatory adherence.
-              </p>
-
-              <div className="director-specialties">
-                <span className="specialty-chip"><i className="fa-solid fa-plane"></i> Global Air Cargo</span>
-                <span className="specialty-chip"><i className="fa-solid fa-shield-halved"></i> Customs Compliance</span>
-                <span className="specialty-chip"><i className="fa-solid fa-globe"></i> 195+ Countries</span>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          4. GLOBAL NETWORK (Text Left, Orbital Animation Right)
-          ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="orbital-animation-section reveal-init" ref={orbitalRef}>
-        <div className="orbital-bg-mesh"></div>
-        <div className="container">
-          <div className="orbital-grid-layout">
-            <div className="orbital-text-content reveal-init">
-              <div className="eyebrow-pill teal">Global Logistics Network</div>
-              <h2 className="orbital-heading">Seamless Deliveries Across Continents</h2>
-              <p className="orbital-description">Our advanced satellite tracking and dedicated air cargo network ensures your shipments move swiftly and securely from our hubs in Andhra Pradesh to destinations worldwide.</p>
-              
-              <ul className="orbital-feature-list">
-                <li><i className="fa-solid fa-plane-up"></i> Direct Air Freight Partnerships</li>
-                <li><i className="fa-solid fa-truck-fast"></i> First-Mile Doorstep Collection</li>
-                <li><i className="fa-solid fa-satellite-dish"></i> 24/7 Real-Time Shipment Tracking</li>
-                <li><i className="fa-solid fa-file-shield"></i> Export Documentation & Customs</li>
-              </ul>
-              
-              <div style={{ marginTop: '2.5rem' }}>
-                <a href="#services-hub" onClick={scrollToServicesHub} className="btn btn-teal">
-                  Explore Services <i className="fa-solid fa-arrow-right"></i>
-                </a>
-              </div>
-            </div>
-
-            <div className="orbital-visual-content">
-              <div className="orbital-container">
-                {/* Orbit rings via loop */}
-                {[1, 2].map(n => (
-                  <div key={n} className={`orbit-ring orbit-ring-${n}`}></div>
-                ))}
-      
-                {/* Central node */}
-                <div className="orbital-center-node">
-                  <i className="fa-solid fa-earth-americas"></i>
-                </div>
-      
-                {/* Orbiting nodes — dynamic via ORBITAL_NODES array */}
-                {ORBITAL_NODES.map((node, i) => (
-                  <div key={node.icon} className={`orbital-node-wrapper orbit-path-${i + 1}`}>
-                    <div className={`orbital-node ${node.colorClass}`}>
-                      <div className="node-glow-ring"></div>
-                      <i className={`fa-solid ${node.icon}`}></i>
-                    </div>
-                    <span className="orbital-node-label">{node.label}</span>
-                  </div>
-                ))}
-      
-                {/* Floating particles — dynamic via loop */}
-                {ORBITAL_PARTICLES.map((p, i) => (
-                  <div key={i} className={`orbital-particle ${p.cls}`}></div>
-                ))}
-              </div>
-              <div className="orbital-caption">
-                <span className="orbital-caption-text">Live Global Logistics Tracking Engine</span>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -916,7 +622,7 @@ export default function HomePage() {
               <div className="service-featured-body">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="eyebrow-pill teal" style={{ margin: 0 }}>{sv.featuredService?.badge || 'Priority Delivery'}</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-coral)' }}>{sv.featuredService?.deliveryTime || '4–5 Days Guaranteed'}</span>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-coral)' }}>{sv.featuredService?.deliveryTime || 'About 4–5 working days'}</span>
                 </div>
                 <h3>{sv.featuredService?.title || 'International Express Courier'}</h3>
                 <p>{sv.featuredService?.description}</p>
@@ -1022,7 +728,7 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════════════════════════
           8. VIDEO SHOWCASE
           ═══════════════════════════════════════════════════════════════════════ */}
-      {vs && (vs.videoUrl || vs.enabled !== false) && (
+      {vs && vs.videoUrl && vs.enabled !== false && (
         <section className="section section-video-showcase reveal-init" id="video-showcase" ref={videoRef}>
           <div className="container">
             <div className="section-header-editorial center reveal-init">
@@ -1054,6 +760,99 @@ export default function HomePage() {
             <p className="section-lead">{tm.lead}</p>
           </div>
           <TestimonialsCarousel items={tm.items} />
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          3B. EXECUTIVE LEADERSHIP — Managing Directors
+          ═══════════════════════════════════════════════════════════════════════ */}
+      <section className="section leadership-section" id="executive-leadership">
+        <div className="container">
+          <div className="leadership-header">
+            <div className="eyebrow-pill teal">Executive Leadership</div>
+            <h2>Guided by Visionary Logistics Leadership</h2>
+            <p>
+              Under the dedicated governance of our Managing Directors, Sai International Couriers &amp; Cargo bridges families, NRI diaspora, and global exporters across India with direct air cargo connections to 195+ countries.
+            </p>
+          </div>
+
+          <div className="directors-executive-grid">
+            {/* Director 1: S. Chandra Babu */}
+            <article className="director-executive-card">
+              <div className="director-header-row">
+                <div className="director-avatar-wrapper">
+                  <img 
+                    src="/assets/images/director_chandra_vadu.jpg" 
+                    alt="S. Chandra Babu - Managing Director" 
+                    className="director-portrait-img"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'flex';
+                    }}
+                  />
+                  <div className="director-avatar-fallback chandra-fallback" style={{ display: 'none' }}>
+                    CB
+                  </div>
+                </div>
+
+                <div className="director-title-lockup">
+                  <div className="director-tag-pill">
+                    <span className="live-dot"></span> Managing Director
+                  </div>
+                  <h3 className="director-name">S. Chandra Babu</h3>
+                  <div className="director-role-caption">Regional Hubs &amp; NRI Logistics Care</div>
+                </div>
+              </div>
+
+              <p className="director-desc">
+                Spearheading expansive regional doorstep logistics across Andhra Pradesh and Telangana, multi-tier domestic consolidation, and pioneering specialized certified vacuum packaging for NRI homemade food, traditional sweets, and fragile consignments.
+              </p>
+
+              <div className="director-specialties">
+                <span className="specialty-chip"><i className="fa-solid fa-truck-ramp-box"></i> Doorstep Pickup</span>
+                <span className="specialty-chip"><i className="fa-solid fa-box-open"></i> NRI Food Vacuum Packing</span>
+                <span className="specialty-chip"><i className="fa-solid fa-map-location-dot"></i> AP &amp; TG Network</span>
+              </div>
+            </article>
+
+            {/* Director 2: S. Junaid Mohuddin */}
+            <article className="director-executive-card">
+              <div className="director-header-row">
+                <div className="director-avatar-wrapper">
+                  <img 
+                    src="/assets/images/director_junaid_mohuddin.jpg" 
+                    alt="S. Junaid Mohuddin - Managing Director" 
+                    className="director-portrait-img"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'flex';
+                    }}
+                  />
+                  <div className="director-avatar-fallback junaid-fallback" style={{ display: 'none' }}>
+                    JM
+                  </div>
+                </div>
+
+                <div className="director-title-lockup">
+                  <div className="director-tag-pill">
+                    <span className="live-dot"></span> Managing Director
+                  </div>
+                  <h3 className="director-name">S. Junaid Mohuddin</h3>
+                  <div className="director-role-caption">International Air Cargo &amp; Global Operations</div>
+                </div>
+              </div>
+
+              <p className="director-desc">
+                Directing cross-border air freight corridors, global customs clearance protocols, and strategic airline partnerships across the USA, UK, Canada, Australia, and the Middle East. Ensuring ultra-fast, time-definite transit with complete regulatory adherence.
+              </p>
+
+              <div className="director-specialties">
+                <span className="specialty-chip"><i className="fa-solid fa-plane"></i> Global Air Cargo</span>
+                <span className="specialty-chip"><i className="fa-solid fa-shield-halved"></i> Customs Compliance</span>
+                <span className="specialty-chip"><i className="fa-solid fa-globe"></i> 195+ Countries</span>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 

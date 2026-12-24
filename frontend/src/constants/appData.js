@@ -106,9 +106,9 @@ export const SERVICE_HUB_LINKS = [
   },
   {
     to: '/tracking',
-    title: 'Live GPS Satellite Tracking',
+    title: 'Live Parcel Tracking',
     eyebrow: 'Real-Time Visibility',
-    desc: 'Real-time satellite GPS shipment tracking, airline flight status, and instant delivery verification.',
+    desc: 'Track every step with your AWB number, and watch the delivery partner live on the map.',
     icon: 'fa-satellite-dish',
     badge: '24/7 Live AWB',
     cta: 'Track Shipment',
