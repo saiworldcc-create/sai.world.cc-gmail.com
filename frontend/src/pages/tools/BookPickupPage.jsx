@@ -1,3 +1,4 @@
+import { formatAwb } from '../../utils/awbExtractor';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import usePageContent from '../../hooks/usePageContent';
@@ -797,7 +798,7 @@ export default function BookPickupPage() {
             
             <div style={{ background: '#F4F8FA', border: '1.5px dashed #3C9290', borderRadius: '12px', padding: '1rem', margin: '1rem 0' }}>
               <span style={{ fontSize: '0.8rem', color: '#7091A8' }}>Generated Air Waybill (AWB)</span>
-              <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#E97856', letterSpacing: '1px' }}>{confirmedBooking.awb}</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#E97856', letterSpacing: '1px' }}>{formatAwb(confirmedBooking.awb)}</div>
             </div>
 
             <p style={{ fontSize: '0.95rem', color: '#4A6B82', lineHeight: 1.6, marginBottom: '1.5rem' }}>
@@ -827,18 +828,13 @@ export default function BookPickupPage() {
             </div>
 
             {/* Email Invoice */}
-            {user?.email ? (
-              /* Logged-in user: auto-sent, just show confirmation */
-              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#F0FDF4', color: '#166534', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #BBF7D0' }}>
-                <i className="fa-solid fa-check-circle"></i> Invoice PDF automatically sent to <strong>{user.email}</strong>
-              </div>
-            ) : formData.senderEmail ? (
-              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#F0FDF4', color: '#166534', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #BBF7D0' }}>
-                <i className="fa-solid fa-check-circle"></i> Confirmation and invoice sent to <strong>{formData.senderEmail}</strong>
+            {confirmedBooking.emailedTo ? (
+              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#F0FDF4', color: '#166534', borderRadius: '8px', fontSize: '0.9rem', fontWeight: 600, border: '1px solid #BBF7D0' }}>
+                <i className="fa-solid fa-check-circle"></i> {confirmedBooking.emailStatus === 'sent' ? 'Confirmation emailed to' : 'Sending your confirmation to'} <strong>{confirmedBooking.emailedTo}</strong>. Check the spam folder too.
               </div>
             ) : (
-              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#FFFBEB', color: '#92400E', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600, border: '1px solid #FDE68A' }}>
-                <i className="fa-solid fa-circle-info"></i> Please save your AWB number <strong>{confirmedBooking.awb}</strong> (take a screenshot, or send it to yourself on WhatsApp below).
+              <div className="no-print" style={{ marginTop: '1.5rem', padding: '1rem', background: '#FFFBEB', color: '#92400E', borderRadius: '8px', fontSize: '0.9rem', fontWeight: 600, border: '1px solid #FDE68A' }}>
+                <i className="fa-solid fa-circle-info"></i> {confirmedBooking.emailStatus === 'failed' ? 'We could not email your confirmation. ' : ''}Please save your AWB number <strong>{formatAwb(confirmedBooking.awb)}</strong> (take a screenshot, or send it to yourself on WhatsApp).
               </div>
             )}
 
@@ -879,7 +875,7 @@ export default function BookPickupPage() {
                <div style={{ fontSize: '12px', letterSpacing: '2px', marginBottom: '5px', fontWeight: 'bold' }}>TRACKING #: {confirmedBooking.awb}</div>
                {/* Synthetic Barcode Using Gradients */}
                <div style={{ width: '100%', height: '70px', background: 'repeating-linear-gradient(90deg, #000, #000 3px, #fff 3px, #fff 6px, #000 6px, #000 10px, #fff 10px, #fff 12px, #000 12px, #000 14px, #fff 14px, #fff 18px, #000 18px, #000 24px, #fff 24px, #fff 26px)', margin: '0 auto' }}></div>
-               <div style={{ fontSize: '20px', fontWeight: 900, marginTop: '5px', letterSpacing: '1px' }}>{confirmedBooking.awb}</div>
+               <div style={{ fontSize: '20px', fontWeight: 900, marginTop: '5px', letterSpacing: '1px' }}>{formatAwb(confirmedBooking.awb)}</div>
             </div>
             
             <div style={{ borderTop: '2px solid #000', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 'bold' }}>

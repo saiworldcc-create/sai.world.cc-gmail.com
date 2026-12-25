@@ -14,7 +14,7 @@ async function staffOrOwner(req, res, next) {
   const admin = await Admin.findById(id).select('_id isActive').lean().catch(() => null);
   if (admin && admin.isActive !== false) return protect(req, res, next);
   const Booking = require('../models/Booking');
-  const booking = await Booking.findOne({ awb: String(req.params.awb || '').toUpperCase() }).select('user').lean().catch(() => null);
+  const booking = await Booking.findOne({ awb: require('../utils/awb').cleanAwb(req.params.awb) }).select('user').lean().catch(() => null);
   if (booking && booking.user && String(booking.user) === String(id)) return next();
   return res.status(404).json({ success: false, message: 'No AWB found for your account with this number.' });
 }

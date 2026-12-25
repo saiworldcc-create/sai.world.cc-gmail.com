@@ -19,4 +19,14 @@ async function newAwb() {
   throw new Error('Could not create a new AWB number. Please try again.');
 }
 
-module.exports = { newAwb, randomDigits };
+/** What people type or paste -> the stored form. "4257 5052 4197" and "4257-5052-4197" both work; older SAI-... numbers stay as they are. */
+function cleanAwb(value) {
+  const raw = String(value || '').trim().toUpperCase().slice(0, 60);
+  const compact = raw.replace(/[\s\-.]/g, '');
+  return /^\d{12}$/.test(compact) ? compact : raw.replace(/\s+/g, '');
+}
+
+/** Easier to read out on the phone: 4257 5052 4197 */
+const formatAwb = (awb) => (/^\d{12}$/.test(String(awb)) ? String(awb).replace(/(\d{4})(?=\d)/g, '$1 ') : String(awb || ''));
+
+module.exports = { newAwb, randomDigits, cleanAwb, formatAwb };

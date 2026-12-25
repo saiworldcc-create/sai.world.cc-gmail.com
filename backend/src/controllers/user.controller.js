@@ -198,6 +198,10 @@ exports.forgotPassword = async (req, res) => {
   try {
     const email = String(req.body.email || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)) return res.status(400).json({ success: false, message: 'Please enter a valid email.' });
+    const { sendPasswordResetEmail, isConfigured } = require('../services/emailService');
+    if (!isConfigured()) {
+      return res.status(503).json({ success: false, message: 'We cannot send emails right now. Please call or WhatsApp us on 90599 49365 and we will reset it for you.' });
+    }
     const user = await User.findOne({ email: { $regex: new RegExp(`^${escapeRegex(email)}$`, 'i') } });
     // Same answer whether or not the account exists (so nobody can test which emails are customers)
     if (!user) return res.json({ success: true, message: SENT_MSG });
@@ -209,7 +213,6 @@ exports.forgotPassword = async (req, res) => {
 
     const site = (process.env.FRONTEND_URL || 'https://saiexpresscourier.com').replace(/\/$/, '');
     const link = `${site}/reset-password?email=${encodeURIComponent(user.email)}&code=${code}`;
-    const { sendPasswordResetEmail } = require('../services/emailService');
     await sendPasswordResetEmail(user.email, user.name, link);
     return res.json({ success: true, message: SENT_MSG });
   } catch (err) {

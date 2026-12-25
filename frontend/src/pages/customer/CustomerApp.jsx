@@ -44,6 +44,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { createBooking, trackShipment, getUserShipments } from '../../services/api';
 import LiveTripMap from '../../components/common/LiveTripMap';
 import useLiveTrip from '../../hooks/useLiveTrip';
+import { cleanAwb, formatAwb } from '../../utils/awbExtractor';
 import { COUNTRY_RATES } from '../../constants/appData';
 import { useUser } from '../../context/UserContext';
 import SkyIcon from '../../components/common/SkyIcon';
@@ -145,18 +146,6 @@ export default function CustomerApp() {
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [isAuth]);
-
-  // Native Splash Screen State
-  const [showSplash, setShowSplash] = useState(() => {
-    try { return !sessionStorage.getItem('sai_splash_seen'); } catch { return true; }
-  });
-
-  useEffect(() => {
-    if (!showSplash) return;
-    try { sessionStorage.setItem('sai_splash_seen', '1'); } catch { /* storage unavailable */ }
-    const t = setTimeout(() => setShowSplash(false), 2200);
-    return () => clearTimeout(t);
-  }, [showSplash]);
 
   // In-App Notification Center State
   const [showNotifSheet, setShowNotifSheet] = useState(false);
@@ -266,12 +255,6 @@ export default function CustomerApp() {
   const [calcMode, setCalcMode] = useState('abroad'); // 'abroad' | 'india'
   const [calcFromPin, setCalcFromPin] = useState('');
   const [calcToPin, setCalcToPin] = useState('');
-
-  // Automatically dismiss splash screen after 1.8s
-  useEffect(() => {
-    const t = setTimeout(() => setShowSplash(false), 1800);
-    return () => clearTimeout(t);
-  }, []);
 
   // Sync user info into sender fields if logged in
   useEffect(() => {
@@ -449,7 +432,7 @@ export default function CustomerApp() {
     if (!quiet) setTrackLoading(true);
     setTrackError('');
     try {
-      const res = await trackShipment(awbCode.trim());
+      const res = await trackShipment(cleanAwb(awbCode));
       if (res && res.data) {
         setTrackResult(res.data);
       } else {
@@ -480,24 +463,6 @@ export default function CustomerApp() {
 
   return (
     <div className="apple-app-shell theme-sky">
-      {/* =========================================================================
-          1. NATIVE APPLE APP SPLASH SCREEN (1.8s Animated Brand Launch)
-          ========================================================================= */}
-      {showSplash && (
-        <div className="apple-splash-screen" onClick={() => setShowSplash(false)}>
-          <div className="splash-logo-container">
-            <div className="splash-pulse-ring"></div>
-            <img src="/assets/images/sai_logo_transparent.png" alt="Sai International" className="splash-logo-img" />
-          </div>
-          <h1 className="splash-title">SAI INTERNATIONAL</h1>
-          <p className="splash-subtitle">Worldwide Air Cargo &amp; NRI Logistics</p>
-          <div className="splash-loader-bar">
-            <div className="splash-loader-fill"></div>
-          </div>
-          <span className="splash-version">Loading…</span>
-        </div>
-      )}
-
       {/* =========================================================================
           2. IN-APP NOTIFICATION CENTER SHEET
           ========================================================================= */}
@@ -1679,7 +1644,7 @@ export default function CustomerApp() {
                     <div className="ticket-awb-row">
                       <div>
                         <span className="awb-label">TRACKING AWB NUMBER</span>
-                        <strong className="awb-number">{confirmedBooking.awb}</strong>
+                        <strong className="awb-number">{formatAwb(confirmedBooking.awb)}</strong>
                       </div>
                       <div className="qr-wrapper">
                         <QRCodeSVG value={`https://saiexpresscourier.com/tracking?awb=${confirmedBooking.awb}`} size={76} />
@@ -1803,7 +1768,7 @@ export default function CustomerApp() {
                   <div className="apple-telemetry-result">
                     <div className="telemetry-top-bar">
                       <div>
-                        <span className="telemetry-awb">{trackResult.awb || trackInput}</span>
+                        <span className="telemetry-awb">{formatAwb(trackResult.awb || trackInput)}</span>
                         <h3 className="telemetry-status">{trackResult.status}</h3>
                       </div>
                       <span className="telemetry-carrier-tag">

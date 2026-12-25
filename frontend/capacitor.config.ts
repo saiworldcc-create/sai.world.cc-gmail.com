@@ -1,8 +1,8 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.saicouriers.delivery',
-  appName: 'Sai Delivery Agent',
+  appId: 'com.sai.couriers',
+  appName: 'SAI Couriers',
   webDir: 'dist',
   bundledWebRuntime: false,
   plugins: {

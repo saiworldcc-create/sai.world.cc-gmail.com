@@ -103,6 +103,8 @@ export const openShippingLabel = async (awb) => {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 };
 export const generateEnterpriseAwb = (data) => api.post('/enterprise/awb/generate', data);
+export const getEmailStatus = () => api.get('/admin/email/status');
+export const sendTestEmail = () => api.post('/admin/email/test', {}, { timeout: 40000 });
 export const lookupCustomerPhone = (phone) => api.get('/admin/lookup-phone', { params: { phone } });
 export const updateShipment = (awb, data) => api.put(`/admin/shipments/${encodeURIComponent(awb)}`, data);
 

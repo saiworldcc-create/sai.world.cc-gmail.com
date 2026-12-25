@@ -1,3 +1,4 @@
+const { cleanAwb } = require('../utils/awb');
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const LedgerTransaction = require('../models/LedgerTransaction');
@@ -39,7 +40,7 @@ const amountDue = (booking) => {
 exports.createOrder = async (req, res) => {
   if (!isConfigured()) return res.status(503).json(NOT_AVAILABLE);
   try {
-    const awb = String(req.body.awb || '').trim().toUpperCase().slice(0, 40);
+    const awb = cleanAwb(req.body.awb).slice(0, 40);
     let amount = Number(req.body.amount);
     if (awb) {
       // Paying for a booking: the amount is the booking's own price, never what the browser sends

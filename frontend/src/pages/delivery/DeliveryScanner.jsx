@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { ChevronLeft, CheckCircle2, ArrowRight } from 'lucide-react';
+import { cleanAwb, extractAwbFromText, formatAwb } from '../../utils/awbExtractor';
 import '../../styles/customer-sky-theme.css';
 import '../../styles/delivery-sky.css';
 
@@ -18,11 +19,12 @@ export default function DeliveryScanner() {
     );
     scanner.render(
       (decodedText) => {
-        setScanned(decodedText);
+        const awb = extractAwbFromText(decodedText);
+        setScanned(formatAwb(awb));
         scanner.clear().catch(() => {});
         // Short buzz instead of a sound fetched from the internet
         if (navigator.vibrate) navigator.vibrate(80);
-        setTimeout(() => navigate(`/delivery/task/${encodeURIComponent(decodedText.trim())}`), 500);
+        setTimeout(() => navigate(`/delivery/task/${encodeURIComponent(awb)}`), 500);
       },
       () => { /* keep scanning */ }
     );
@@ -31,7 +33,7 @@ export default function DeliveryScanner() {
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
-    const code = manualAwb.trim().toUpperCase();
+    const code = cleanAwb(manualAwb);
     if (code) navigate(`/delivery/task/${encodeURIComponent(code)}`);
   };
 
@@ -66,7 +68,8 @@ export default function DeliveryScanner() {
                   type="text"
                   autoCapitalize="characters"
                   autoCorrect="off"
-                  placeholder="e.g. SAI-IN-12345"
+                  inputMode="text"
+                  placeholder="e.g. 4257 5052 4197"
                   value={manualAwb}
                   onChange={(e) => setManualAwb(e.target.value)}
                 />

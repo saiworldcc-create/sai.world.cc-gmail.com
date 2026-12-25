@@ -1,3 +1,4 @@
+import { cleanAwb } from '../../utils/awbExtractor';
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import usePageContent from '../../hooks/usePageContent';
@@ -56,7 +57,7 @@ function HeroActions() {
   const navigate = useNavigate();
   const track = (e) => {
     e.preventDefault();
-    const v = awb.trim();
+    const v = cleanAwb(awb);
     if (!v) { setError('Enter your AWB number.'); return; }
     navigate(`/tracking?awb=${encodeURIComponent(v)}`);
   };

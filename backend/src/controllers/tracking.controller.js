@@ -1,3 +1,4 @@
+const { cleanAwb } = require('../utils/awb');
 const { istTime } = require('../utils/time');
 const Shipment = require('../models/Shipment');
 const EcomOrder = require('../models/EcomOrder');
@@ -79,7 +80,7 @@ function publicShipment(s, isOwner) {
 
 exports.getTracking = async (req, res) => {
   try {
-    const awbCode = req.params.awb.trim().toUpperCase();
+    const awbCode = cleanAwb(req.params.awb);
 
     if (!awbCode || awbCode.length < 3) {
       return res.status(400).json({ success: false, message: 'Invalid AWB number.' });
@@ -174,7 +175,7 @@ const NOT_OWNER = 'Please log in with the account that booked this parcel to mak
 
 exports.updatePreferences = async (req, res) => {
   try {
-    const awbCode = req.params.awb.trim().toUpperCase();
+    const awbCode = cleanAwb(req.params.awb);
     if (!(await bookingOwnerId(req, awbCode))) return res.status(403).json({ success: false, message: NOT_OWNER });
     const { instruction, rescheduleDate, holdAtHub } = req.body;
     const shipment = await Shipment.findOne({ awb: awbCode });
@@ -195,7 +196,7 @@ exports.updatePreferences = async (req, res) => {
 
 exports.uploadDocuments = async (req, res) => {
   try {
-    const awbCode = req.params.awb.trim().toUpperCase();
+    const awbCode = cleanAwb(req.params.awb);
     if (!(await bookingOwnerId(req, awbCode))) return res.status(403).json({ success: false, message: NOT_OWNER });
     const title = String(req.body.title || '').trim().slice(0, 100);
     const url = String(req.body.url || '').trim().slice(0, 500);

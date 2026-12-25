@@ -1,6 +1,6 @@
 const { istTime } = require('../utils/time');
 const Shipment = require('../models/Shipment');
-const { newAwb } = require('../utils/awb');
+const { newAwb, cleanAwb } = require('../utils/awb');
 
 // B2B Headless API: Create Shipment via API
 exports.createExternalShipment = async (req, res) => {
@@ -69,7 +69,7 @@ exports.createExternalShipment = async (req, res) => {
 exports.trackExternalShipment = async (req, res) => {
   try {
     const { awb } = req.params;
-    const shipment = await Shipment.findOne({ awb: awb.toUpperCase() }).select('awb status stage history destination eta carrier chargeableWeight origin');
+    const shipment = await Shipment.findOne({ awb: cleanAwb(awb) }).select('awb status stage history destination eta carrier chargeableWeight origin');
     
     if (!shipment) {
       return res.status(404).json({ success: false, message: 'Shipment not found' });

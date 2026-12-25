@@ -62,7 +62,12 @@ exports.createBooking = async (req, res) => {
     });
 
     sendBookingAlert(booking).catch(err => console.error('Booking email alert error:', err.message));
-    if (userEmail) sendBookingInvoice(booking, userEmail).catch(err => console.error('User booking invoice error:', err.message));
+    // Tell the customer the truth about the confirmation email: sent, not sent, or still going out
+    let emailStatus = 'none';
+    if (userEmail) {
+      const sending = sendBookingInvoice(booking, userEmail).then(() => 'sent', err => { console.error('Booking confirmation email error:', err.message); return 'failed'; });
+      emailStatus = await Promise.race([sending, new Promise(r => setTimeout(() => r('sending'), 7000).unref())]);
+    }
 
     Notification.create({
       title: 'New Pickup Booking', message: `${booking.senderName} booked a pickup to ${booking.destCountry}`,
@@ -71,7 +76,7 @@ exports.createBooking = async (req, res) => {
 
     return res.status(201).json({
       success: true, message: 'Pickup booking confirmed!',
-      data: { awb: booking.awb, status: booking.status, senderName: booking.senderName, senderPhone: booking.senderPhone, branchZone: booking.branchZone, destCountry: booking.destCountry },
+      data: { awb: booking.awb, status: booking.status, senderName: booking.senderName, senderPhone: booking.senderPhone, branchZone: booking.branchZone, destCountry: booking.destCountry, emailStatus, emailedTo: ['sent', 'sending'].includes(emailStatus) ? userEmail : null },
     });
   } catch (err) {
     console.error('Booking error:', err);
@@ -133,7 +138,7 @@ exports.sendEmailInvoice = async (req, res) => {
     return res.json({ success: true, message: `Invoice email sent successfully to ${email}` });
   } catch (err) {
     console.error('Email invoice error:', err);
-    return res.status(500).json({ success: false, message: 'Failed to send invoice email. Please try again.' });
+    return res.status(500).json({ success: false, message: err.code === 'EMAIL_OFF' ? 'We cannot send emails right now. Please save your AWB number.' : 'The email could not be sent. Please try again.' });
   }
 };
 

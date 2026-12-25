@@ -500,3 +500,23 @@ exports.assignDriver = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error assigning driver.' });
   }
 };
+
+
+// ---------- Email check (Admin > Settings) ----------
+exports.getEmailStatus = async (req, res) => {
+  const { checkConnection } = require('../services/emailService');
+  res.json({ success: true, data: await checkConnection() });
+};
+
+// Sends only to the signed-in admin's own address, so it can't be used to email anyone else
+exports.sendTestEmail = async (req, res) => {
+  const { sendTestEmail } = require('../services/emailService');
+  const { explain } = require('../services/mailer');
+  try {
+    const to = req.admin.email;
+    await sendTestEmail(to);
+    res.json({ success: true, message: `Test email sent to ${to}. Check the inbox and the spam folder.` });
+  } catch (err) {
+    res.status(502).json({ success: false, message: explain(err) });
+  }
+};

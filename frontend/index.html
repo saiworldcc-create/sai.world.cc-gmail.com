@@ -16,7 +16,18 @@
     content="Worldwide Express Courier, Air Cargo &amp; Doorstep Pickup to 195+ Countries in 4–5 Days." />
   <meta property="og:image" content="/assets/images/sai_global_3d_hero.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#0056B3" />
+  <meta name="theme-color" content="#1D4ED8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <script>
+    // "Add to home screen": the driver app and the customer app get their own name, icon and splash
+    (function () {
+      var driver = location.pathname.indexOf('/delivery') === 0;
+      function link(rel, href) { var l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l); }
+      link('manifest', driver ? '/driver.webmanifest' : '/customer.webmanifest');
+      link('apple-touch-icon', driver ? '/assets/icons/driver-apple-touch.png' : '/assets/icons/apple-touch.png');
+      var m = document.createElement('meta'); m.name = 'apple-mobile-web-app-title'; m.content = driver ? 'Sai Delivery' : 'Sai'; document.head.appendChild(m);
+    })();
+  </script>
   <title>Sai International Couriers &amp; Cargo | Worldwide Air Cargo &amp; NRI Logistics</title>
   <script>
     // Enforce title immediately to prevent stale browser tab title caching

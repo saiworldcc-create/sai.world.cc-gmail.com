@@ -1,0 +1,20 @@
+/* Opening screen for the customer app (white) and driver app (blue) */
+.brand-splash {
+  position: fixed; inset: 0; z-index: 99999; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: #ffffff; color: #0f172a; font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  transition: opacity 0.25s ease; cursor: pointer;
+}
+.brand-splash.is-driver { background: #1d4ed8; color: #ffffff; }
+.brand-splash.is-leaving { opacity: 0; }
+.brand-splash-logo { width: min(62vw, 260px); height: auto; margin-bottom: 28px; }
+.is-driver .brand-splash-logo { background: #ffffff; padding: 22px; border-radius: 22px; box-sizing: border-box; }
+.brand-splash-name { margin: 0; font-size: 1.5rem; font-weight: 800; color: inherit; }
+.brand-splash-line { margin: 6px 0 32px; font-size: 1rem; color: #475569; }
+.is-driver .brand-splash-line { color: #dbe6ff; }
+.brand-splash-bar { width: 140px; height: 4px; border-radius: 4px; overflow: hidden; background: #e3e8f0; }
+.is-driver .brand-splash-bar { background: rgba(255, 255, 255, 0.25); }
+.brand-splash-bar > span { display: block; height: 100%; border-radius: 4px; background: #1d4ed8; transform-origin: left; animation: brand-splash-fill linear forwards; }
+.is-driver .brand-splash-bar > span { background: #ffffff; }
+@keyframes brand-splash-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .brand-splash-bar > span { animation: none; } .brand-splash { transition: none; } }

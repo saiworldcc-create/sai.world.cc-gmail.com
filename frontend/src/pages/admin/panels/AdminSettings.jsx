@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { changeAdminPassword, getAdminSettings, updateAdminSetting } from '../../../services/api';
+import { changeAdminPassword, getAdminSettings, updateAdminSetting, getEmailStatus, sendTestEmail } from '../../../services/api';
 import { useAdminAuth } from '../../../context/AdminAuthContext';
 
 export default function AdminSettings() {
@@ -13,6 +13,21 @@ export default function AdminSettings() {
   const [marginMsg, setMarginMsg] = useState('');
 
   const isSuper = admin?.role === 'super-admin';
+
+  // Email: is it working on this server?
+  const [email, setEmail] = useState(null); // { ok, message, from }
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState(null); // { ok, text }
+  useEffect(() => {
+    if (!isSuper) return;
+    getEmailStatus().then(r => setEmail(r.data)).catch(err => setEmail({ ok: false, message: err.message }));
+  }, [isSuper]);
+  const runEmailTest = async () => {
+    setTesting(true); setTestResult(null);
+    try { const r = await sendTestEmail(); setTestResult({ ok: true, text: r.message }); }
+    catch (err) { setTestResult({ ok: false, text: err.message }); }
+    finally { setTesting(false); }
+  };
 
   useEffect(() => {
     if (!isSuper) return;
@@ -128,14 +143,25 @@ export default function AdminSettings() {
         </div>
       </div>}
 
+      {isSuper && <div className="admin-settings-card">
+        <h4><i className="fa-solid fa-envelope"></i> Customer emails</h4>
+        <p style={{ margin: '0 0 0.75rem', fontWeight: 600, color: !email ? '#64748B' : email.ok ? '#166534' : '#B42318' }} role="status">
+          {!email ? 'Checking…' : email.ok ? `Working. Sent from ${email.from}` : `Not working. ${email.message}`}
+        </p>
+        <p style={{ fontSize: '0.85rem', color: '#475569', margin: '0 0 0.75rem' }}>
+          Used for booking confirmations, password resets and new booking alerts. The test goes to your own login email.
+        </p>
+        <button type="button" onClick={runEmailTest} className="admin-btn admin-btn-primary" disabled={testing || !email?.ok}>{testing ? 'Sending…' : 'Send me a test email'}</button>
+        {testResult && <div className={`admin-save-msg ${testResult.ok ? 'success' : 'error'}`} style={{ marginTop: '0.75rem' }} role="status">{testResult.text}</div>}
+      </div>}
+
       {/* Business & Support Details */}
       <div className="admin-settings-card">
         <h4><i className="fa-solid fa-building-circle-check"></i> Business & Support Details</h4>
         <div className="admin-info-table">
           <div><span>Primary Helpline</span><strong>+91 90599 49365</strong></div>
           <div><span>WhatsApp Support</span><strong>+91 90599 49365</strong></div>
-          <div><span>Official Email</span><strong>info@saiinternationalcouriers.com</strong></div>
-          <div><span>System Status</span><span className="admin-status-badge" style={{ background: '#27AE6018', color: '#27AE60' }}>● All Services Operational</span></div>
+          <div><span>Official Email</span><strong>saiinternationalcouriers83@gmail.com</strong></div>
         </div>
       </div>
     </div>

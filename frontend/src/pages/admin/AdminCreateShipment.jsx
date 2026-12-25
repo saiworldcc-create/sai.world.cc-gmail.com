@@ -659,18 +659,7 @@ export default function AdminCreateShipment() {
               <div style={{ background: 'white', padding: '1rem', borderRadius: '8px', display: 'inline-block', border: '1px solid #E2E8F0' }}>
                 <QRCodeSVG 
                   id="customer-qr-svg"
-                  value={JSON.stringify({
-                    qrId: `QR-${Date.now()}`,
-                    generatedAt: new Date().toISOString(),
-                    awb: createdShipment?.awb || formData.awb || 'UNKNOWN',
-                    senderName: createdShipment?.senderName || formData.senderName, 
-                    senderPhone: createdShipment?.senderPhone || formData.senderPhone, 
-                    senderAddress: createdShipment?.senderAddress || formData.senderAddress,
-                    receiverName: createdShipment?.receiverName || formData.receiverName, 
-                    receiverPhone: createdShipment?.receiverPhone || formData.receiverPhone, 
-                    receiverAddress: createdShipment?.receiverAddress || formData.receiverAddress,
-                    destination: createdShipment?.destination || formData.destination
-                  })} 
+                  value={`https://saiexpresscourier.com/tracking?awb=${createdShipment?.awb || ''}`}
                   size={250} 
                 />
                 <div style={{ marginTop: '1rem', fontWeight: 'bold', color: '#0F172A', fontSize: '1.2rem', letterSpacing: '2px', fontFamily: 'monospace' }}>

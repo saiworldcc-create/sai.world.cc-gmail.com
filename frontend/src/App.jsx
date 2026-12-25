@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'r
 import { useEffect } from 'react';
 import ReactGA from 'react-ga4';
 import { startAnalyticsIfAllowed } from './services/analytics';
+import BrandSplash from './components/common/BrandSplash';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import { UserProvider, useUser } from './context/UserContext';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -114,6 +115,8 @@ function AppLayout() {
   return (
     <>
       <ScrollToTop />
+      {isCustomerRoute && <BrandSplash app="customer" />}
+      {isDeliveryRoute && <BrandSplash app="driver" />}
       {!hideNavbarFooter && <Navbar />}
       <PageTransition>
         <Routes>

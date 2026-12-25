@@ -5,6 +5,7 @@ import { trackShipment, updateDeliveryPreferences, uploadTrackingDocument } from
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import LiveTripMap from '../../components/common/LiveTripMap';
 import useLiveTrip from '../../hooks/useLiveTrip';
+import { cleanAwb, formatAwb } from '../../utils/awbExtractor';
 
 const INTERNATIONAL_STEPS = [
   { num: 1, title: 'Picked Up', sub: 'Hub / Branch', icon: 'fa-truck-ramp-box' },
@@ -113,7 +114,7 @@ export default function TrackingPage() {
     queryKey: ['tracking', awbParam],
     queryFn: async () => {
       if (!awbParam?.trim()) return null;
-      const res = await trackShipment(awbParam.trim());
+      const res = await trackShipment(cleanAwb(awbParam));
       return mapTrackingData(res.data);
     },
     enabled: !!awbParam?.trim(),
@@ -182,7 +183,7 @@ export default function TrackingPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setSearchParams({ awb: inputAwb.trim() });
+    setSearchParams({ awb: cleanAwb(inputAwb) });
   };
 
   const handleUploadDoc = (e) => {
@@ -235,7 +236,7 @@ export default function TrackingPage() {
                   <input
                     type="text"
                     className="hero-clean-track-input"
-                    placeholder="Enter Air Waybill (e.g. SAI-88492-USA)"
+                    placeholder="12-digit AWB number, e.g. 4257 5052 4197"
                     value={inputAwb}
                     onChange={(e) => setInputAwb(e.target.value)}
                     required
@@ -267,7 +268,7 @@ export default function TrackingPage() {
                 <div className="tracking-summary-header">
                   <div>
                     <span className="eyebrow-pill teal" style={{ marginBottom: '0.4rem' }}>Live Tracking Data</span>
-                    <h2 style={{ fontSize: '1.8rem', color: '#1E3446', margin: 0 }}>AWB: {trackingData.awb}</h2>
+                    <h2 style={{ fontSize: '1.8rem', color: '#1E3446', margin: 0 }}>AWB: {formatAwb(trackingData.awb)}</h2>
                     {trackingData.isSimulated && (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', padding: '3px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, marginTop: '4px' }}>
                         <i className="fa-solid fa-flask"></i> DEMO / SIMULATED CARRIER DATA

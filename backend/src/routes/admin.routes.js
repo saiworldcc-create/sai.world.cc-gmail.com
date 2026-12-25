@@ -66,6 +66,8 @@ router.post('/settings', protect, restrictTo('super-admin'), adminController.upd
 
 router.get('/shipments', protect, adminController.getShipments);
 router.post('/shipments', protect, adminController.createShipment);
+router.get('/email/status', protect, restrictTo('super-admin'), adminController.getEmailStatus);
+router.post('/email/test', protect, restrictTo('super-admin'), adminController.sendTestEmail);
 router.get('/lookup-phone', protect, adminController.lookupPhone);
 router.put('/shipments/:awb', protect, adminController.updateShipment);
 router.put('/shipments/:id/assign', protect, adminController.assignDriver);

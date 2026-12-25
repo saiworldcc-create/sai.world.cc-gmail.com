@@ -1,3 +1,4 @@
+const { cleanAwb } = require('../utils/awb');
 const { istTime } = require('../utils/time');
 const Shipment = require('../models/Shipment');
 const Booking = require('../models/Booking');
@@ -141,7 +142,7 @@ exports.handleStatusUpdate = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Status or location is not valid.' });
     }
 
-    const rawAwb = req.params.awb.trim().toUpperCase();
+    const rawAwb = cleanAwb(req.params.awb);
     let shipment = await Shipment.findOne({ awb: rawAwb });
     if (isOtherDriversJob(shipment, req.user._id)) {
       return res.status(403).json({ success: false, message: 'This job is assigned to another driver.' });
@@ -330,7 +331,7 @@ async function locateDestination(awb, address, forPickup = false) {
 exports.handlePodUpload = async (req, res) => {
   try {
     const { signatureUrl, photoUrl } = req.body;
-    const rawAwb = req.params.awb.trim().toUpperCase();
+    const rawAwb = cleanAwb(req.params.awb);
 
     let shipment = await Shipment.findOne({ awb: rawAwb });
     if (!shipment) return res.status(404).json({ success: false, message: 'No shipment found with this number.' });
@@ -358,7 +359,7 @@ exports.handlePodImageUpload = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded.' });
 
-    const rawAwb = req.params.awb.trim().toUpperCase();
+    const rawAwb = cleanAwb(req.params.awb);
     const existing = await Shipment.findOne({ awb: rawAwb });
     if (!existing) return res.status(404).json({ success: false, message: 'No shipment found with this number.' });
     if (isOtherDriversJob(existing, req.user._id)) {
@@ -409,7 +410,7 @@ exports.optimizeRoutes = async (req, res) => {
 // Driver takes an open job: it becomes theirs, and they see the phones and full addresses
 exports.acceptJob = async (req, res) => {
   try {
-    const awb = String(req.params.awb || '').trim().toUpperCase();
+    const awb = cleanAwb(req.params.awb);
     const me = req.user._id;
     const booking = await Booking.findOne({ awb });
     const shipment = await Shipment.findOne({ awb });
@@ -435,7 +436,7 @@ exports.acceptJob = async (req, res) => {
 // Driver taps "Start trip" on a pickup: the customer sees them coming on the live map (Rapido-style)
 exports.startPickupTrip = async (req, res) => {
   try {
-    const awb = String(req.params.awb || '').trim().toUpperCase();
+    const awb = cleanAwb(req.params.awb);
     const me = req.user._id;
     const booking = await Booking.findOne({ awb });
     if (!booking) return res.status(404).json({ success: false, message: 'No booking found with this number.' });
