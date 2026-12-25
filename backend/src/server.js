@@ -56,6 +56,7 @@ app.use(helmet({
 const ALLOWED_ORIGINS = new Set([
   'https://saiexpresscourier.com', 'https://www.saiexpresscourier.com',
   'https://saiinternationalcouriers.com', 'https://www.saiinternationalcouriers.com',
+  'https://localhost', // the installed Android app (its pages are served from inside the phone)
   ...String(process.env.CORS_ORIGIN || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean),
 ]);
 const isDevOrigin = (o) => process.env.NODE_ENV !== 'production'

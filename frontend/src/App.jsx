@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import ReactGA from 'react-ga4';
 import { startAnalyticsIfAllowed } from './services/analytics';
 import BrandSplash from './components/common/BrandSplash';
+import { isNativeApp } from './utils/platform';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import { UserProvider, useUser } from './context/UserContext';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -125,7 +126,8 @@ function AppLayout() {
           <Route path="/customer/app" element={<CustomerApp />} />
 
           {/* Public Routes */}
-          <Route path="/" element={<HomePage />} />
+          {/* The Android app opens straight into the customer app; browsers get the website */}
+          <Route path="/" element={isNativeApp() ? <Navigate to="/customer/app" replace /> : <HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/services" element={<ServicesPage />} />
           <Route path="/air-freight" element={<AirFreightPage />} />
